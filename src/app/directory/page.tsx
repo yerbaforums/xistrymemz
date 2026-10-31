@@ -16,7 +16,8 @@ import { displayCategory } from '@/lib/category-taxonomy'
 import liveStyles from '@/components/LiveBadge.module.css'
 import { haversineKm, formatDistance } from '@/lib/geo'
 import { humanizeEnum } from '@/lib/utils'
-import { MapContainer, TileLayer, Popup } from '@/components/LeafletComponents'
+import { MapContainer, Popup } from '@/components/LeafletComponents'
+import ThemedTileLayer from '@/components/ThemedTileLayer'
 import EntityMarker from '@/components/EntityMarker'
 import type { IndexItem } from '@/components/AlphabeticalIndex'
 
@@ -515,7 +516,7 @@ export default function DirectoryPage() {
                 zoom={passportLat != null || geoItems.length > 0 ? 5 : 2}
                 style={{ height: '100%', width: '100%' }}
               >
-                <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                <ThemedTileLayer />
                 {passportLat != null && passportLng != null && !passportHidden && (
                   <EntityMarker type="MEMBER" highlighted position={[passportLat, passportLng]}>
                     <Popup>📍 Your passport</Popup>

@@ -17,7 +17,8 @@ import GoalCurrencySelect from '@/components/GoalCurrencySelect'
 import { REQUEST_CATEGORIES, REQUEST_CATEGORY_MAP, PRIORITY_COLORS } from '@/lib/request-categories'
 import { EmptyState } from '@/components/EmptyState'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
-import { MapContainer, TileLayer, Popup } from '@/components/LeafletComponents'
+import { MapContainer, Popup } from '@/components/LeafletComponents'
+import ThemedTileLayer from '@/components/ThemedTileLayer'
 import EntityMarker from '@/components/EntityMarker'
 
 interface DonationAddr {
@@ -530,7 +531,7 @@ export default function RequestsClient({ initialRequests, userId, userRole, isAu
                 <div>
                   <div style={{ height: '500px', borderRadius: '12px', overflow: 'hidden', border: '1px solid var(--border-color)' }}>
                     <MapContainer center={userLocation ? [userLocation.lat, userLocation.lon] : [39.8283, -98.5795]} zoom={userLocation ? 10 : 4} style={{ height: '100%', width: '100%' }} scrollWheelZoom={true}>
-                      <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                      <ThemedTileLayer />
               {filtered.filter(r => r.latitude && r.longitude).map(req => (
                 <EntityMarker key={req.id} type="REQUEST" position={[req.latitude!, req.longitude!]}>
                           <Popup>

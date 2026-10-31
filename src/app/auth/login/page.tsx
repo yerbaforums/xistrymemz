@@ -82,8 +82,8 @@ function LoginForm() {
 
   return (
     <div className={styles.authPage}>
-      <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Login' }]} />
       <div className={styles.authContainer}>
+        <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Login' }]} />
         <div className={styles.logo}>
           <Image src="/logo.png" alt="XistrYmemZ" width={40} height={40} style={{marginRight: '10px'}} />
           XistrYmemZ
@@ -91,29 +91,6 @@ function LoginForm() {
 
         <h1 className={styles.title}>Welcome back</h1>
         <p className={styles.subtitle}>Sign in to your account</p>
-
-        {!providersLoading && oauthProviders.length > 0 && (
-          <>
-            <div className={styles.socialLogin}>
-              {oauthProviders.map(id => (
-                <button
-                  key={id}
-                  type="button"
-                  className={styles.socialBtn}
-                  onClick={() => handleOAuthSignIn(id)}
-                  disabled={oauthLoading === id}
-                >
-                  <img src={OAUTH_META[id].icon} alt="" width={20} height={20} className={styles.socialIcon} />
-                  {oauthLoading === id ? 'Connecting...' : `Sign in with ${OAUTH_META[id].label}`}
-                </button>
-              ))}
-            </div>
-
-            <div className={styles.divider}>
-              <span>or continue with email</span>
-            </div>
-          </>
-        )}
 
         <form onSubmit={handleSubmit} className={styles.form}>
           {error && <div className={styles.error} role="alert">⚠️ {error}</div>}
@@ -166,6 +143,29 @@ function LoginForm() {
             ) : 'Sign In'}
           </button>
         </form>
+
+        {!providersLoading && oauthProviders.length > 0 && (
+          <>
+            <div className={styles.divider}>
+              <span>or continue with</span>
+            </div>
+
+            <div className={styles.socialLogin}>
+              {oauthProviders.map(id => (
+                <button
+                  key={id}
+                  type="button"
+                  className={styles.socialBtn}
+                  onClick={() => handleOAuthSignIn(id)}
+                  disabled={oauthLoading === id}
+                >
+                  <img src={OAUTH_META[id].icon} alt="" width={20} height={20} className={styles.socialIcon} />
+                  {oauthLoading === id ? 'Connecting...' : `Sign in with ${OAUTH_META[id].label}`}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
 
         <p className={styles.switchAuth}>
           Don&apos;t have an account?{' '}

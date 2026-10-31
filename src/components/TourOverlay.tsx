@@ -11,9 +11,10 @@ const DISMISSED_KEY = (key: string) => `tour_${key}_dismissed`
 interface TourOverlayProps {
   tourKey: TourID
   steps: TourStep[]
+  onClose?: () => void
 }
 
-export default function TourOverlay({ tourKey, steps }: TourOverlayProps) {
+export default function TourOverlay({ tourKey, steps, onClose }: TourOverlayProps) {
   const router = useRouter()
   const { isActive, currentStep, next, back, skip, totalSteps } = useTour(tourKey, steps.length)
   const [targetRect, setTargetRect] = useState<DOMRect | null>(null)
@@ -34,18 +35,20 @@ export default function TourOverlay({ tourKey, steps }: TourOverlayProps) {
       localStorage.setItem(DISMISSED_KEY(tourKey), 'true')
     }
     skip()
-  }, [dontShowAgain, skip, tourKey])
+    onClose?.()
+  }, [dontShowAgain, skip, tourKey, onClose])
+
+  const step = steps[currentStep]
+  const isLast = currentStep === steps.length - 1
+  const isFirst = currentStep === 0
 
   const handleDone = useCallback(() => {
     if (dontShowAgain) {
       localStorage.setItem(DISMISSED_KEY(tourKey), 'true')
     }
+    if (isLast) onClose?.()
     next()
-  }, [dontShowAgain, next, tourKey])
-
-  const step = steps[currentStep]
-  const isLast = currentStep === steps.length - 1
-  const isFirst = currentStep === 0
+  }, [dontShowAgain, next, tourKey, isLast, onClose])
 
   const updatePosition = useCallback(() => {
     const s = steps[currentStep]

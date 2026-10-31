@@ -3,7 +3,8 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import styles from './TripView.module.css'
-import { MapContainer, TileLayer, Marker, Popup, Polyline } from '@/components/LeafletComponents'
+import { MapContainer, Marker, Popup, Polyline } from '@/components/LeafletComponents'
+import ThemedTileLayer from '@/components/ThemedTileLayer'
 
 
 interface TripStop {
@@ -93,7 +94,7 @@ export default function TripView({ trip, sessionUserId }: { trip: Trip; sessionU
         {mapReady && (
           <div className={styles.mapContainer}>
             <MapContainer center={coords.length > 0 ? [coords[0][0], coords[0][1]] : [20, 0]} zoom={coords.length > 0 ? 5 : 2} style={{ width: '100%', height: '100%' }}>
-              <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+              <ThemedTileLayer />
               {trip.stops?.filter(s => s.latitude && s.longitude).map(s => (
                 <Marker key={s.id} position={[s.latitude!, s.longitude!]}>
                   <Popup>

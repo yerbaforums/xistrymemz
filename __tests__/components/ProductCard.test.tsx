@@ -55,26 +55,26 @@ describe('ProductCard', () => {
     expect(screen.getByText('$29.99')).toBeInTheDocument()
   })
 
-  it('renders type badge PROD', () => {
+  it('renders type badge Product', () => {
     render(<ProductCard product={baseProduct} />)
-    expect(screen.getByText('PROD')).toBeInTheDocument()
+    expect(screen.getByText('Product')).toBeInTheDocument()
   })
 
   it('renders condition badge', () => {
     render(<ProductCard product={baseProduct} />)
-    expect(screen.getByText('NEW')).toBeInTheDocument()
+    expect(screen.getByText('New')).toBeInTheDocument()
   })
 
   it('renders service type badge', () => {
     const svc = { ...baseProduct, type: 'SERVICE', price: 50 }
     render(<ProductCard product={svc} />)
-    expect(screen.getByText('SVC')).toBeInTheDocument()
+    expect(screen.getByText('Service')).toBeInTheDocument()
   })
 
   it('renders rental type and daily price', () => {
     const rental = { ...baseProduct, type: 'RENTAL', price: null, rentalDaily: 15 }
     render(<ProductCard product={rental} />)
-    expect(screen.getByText('RENT')).toBeInTheDocument()
+    expect(screen.getByText('Rental')).toBeInTheDocument()
     expect(screen.getByText('$15')).toBeInTheDocument()
   })
 

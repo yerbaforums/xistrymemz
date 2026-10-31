@@ -1,5 +1,5 @@
 /* XistrYmemZ Service Worker — network-first data, cache-first static, offline shell. */
-const CACHE_VERSION = 'xistry-v2';
+const CACHE_VERSION = 'xistry-v3';
 const STATIC_CACHE = CACHE_VERSION + '-static';
 const PAGE_CACHE = CACHE_VERSION + '-pages';
 const IMAGE_CACHE = CACHE_VERSION + '-images';
@@ -86,13 +86,11 @@ self.addEventListener('fetch', (event) => {
   // Only GET requests are cached; everything else hits the network.
   if (request.method !== 'GET') return;
 
-  // Cross-origin (IPFS gateways, maps, etc.): cache images aside for offline.
-  if (url.origin !== self.location.origin) {
-    if (request.destination === 'image' || url.pathname.startsWith('/ipfs/')) {
-      event.respondWith(staleWhileRevalidate(request, IMAGE_CACHE));
-    }
-    return;
-  }
+  // Cross-origin requests (map tiles, IPFS gateways, OAuth avatars) are left
+  // to the browser. Proxying them through the worker made every third-party
+  // image subject to the worker's CSP `connect-src`; the map tiles failed
+  // with ERR_FAILED whenever the host wasn't explicitly listed.
+  if (url.origin !== self.location.origin) return;
 
   // API calls: never cache — always fresh.
   if (url.pathname.startsWith('/api/')) return;

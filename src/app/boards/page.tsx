@@ -15,7 +15,8 @@ import { EmptyState } from '@/components/EmptyState'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import styles from './page.module.css'
 import Breadcrumbs from '@/components/Breadcrumbs'
-import { MapContainer, TileLayer, Marker, Popup, Tooltip } from '@/components/LeafletComponents'
+import { MapContainer, Marker, Popup, Tooltip } from '@/components/LeafletComponents'
+import ThemedTileLayer from '@/components/ThemedTileLayer'
 import type { LeafletMouseEvent } from 'leaflet'
 import { getBoardMarkerIcon } from '@/lib/map-markers'
 import LocationCard from '@/components/LocationCard'
@@ -470,10 +471,7 @@ export default function BoardsPage() {
       <div className={styles.mapWrap}>
         {settingLocation && <div className={styles.mapOverlay}>Click anywhere on the map to set your home location</div>}
         <MapContainer center={mapCenter} zoom={12} className={styles.map} scrollWheelZoom={true}>
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
+          <ThemedTileLayer />
           <MapController mapRef={mapRef} onReady={() => setMapReady(true)} />
           <MapEvents onMove={handleMapMove} />
           {settingLocation && <BoardMapClickHandler onClick={handleMapClickSetLocation} />}
@@ -602,7 +600,7 @@ export default function BoardsPage() {
         {loading ? (
           <Loading size="medium" message="Loading boards..." />
         ) : boards.length === 0 ? (
-          <EmptyState icon="📌" title="No boards found" description="No boards near your location. Create one or search for a city." action={session?.user ? { label: 'Create Board', onClick: () => setShowCreateModal(true) } : { label: 'Sign In', onClick: () => router.push('/auth/login') }} />
+          <EmptyState icon="📌" title="No boards in this area" description="Zoom out, search for a city, or start the first board here." action={session?.user ? { label: 'Create Board', onClick: () => setShowCreateModal(true) } : { label: 'Sign In', onClick: () => router.push('/auth/login') }} />
         ) : (
           sortedBoards.map(board => (
             <div

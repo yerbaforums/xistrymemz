@@ -16,7 +16,8 @@ import { EmptyState } from '@/components/EmptyState'
 import Breadcrumbs from '@/components/Breadcrumbs'
 import Button from '@/components/ui/Button'
 import { useQuickCreate } from '@/components/QuickCreateModal'
-import { MapContainer, TileLayer, Popup } from '@/components/LeafletComponents'
+import { MapContainer, Popup } from '@/components/LeafletComponents'
+import ThemedTileLayer from '@/components/ThemedTileLayer'
 import EntityMarker from '@/components/EntityMarker'
 import LocationCard from '@/components/LocationCard'
 import IpfsImage from '@/components/IpfsImage'
@@ -330,7 +331,7 @@ export default function ServicesPage() {
             <div>
               <div style={{ height: '500px', borderRadius: '12px', overflow: 'hidden', border: '1px solid var(--border-color)' }}>
                 <MapContainer center={[39.8283, -98.5795]} zoom={4} style={{ height: '100%', width: '100%' }} scrollWheelZoom={true}>
-                  <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                  <ThemedTileLayer />
                   {filteredServices.map(s => {
                     // Plot at the effective location (traveling services sit
                     // at their owner's current passport location).

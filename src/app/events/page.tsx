@@ -15,7 +15,8 @@ import Button from '@/components/ui/Button'
 import Breadcrumbs from '@/components/Breadcrumbs'
 
 import dynamic from 'next/dynamic'
-import { MapContainer, TileLayer, Popup } from '@/components/LeafletComponents'
+import { MapContainer, Popup } from '@/components/LeafletComponents'
+import ThemedTileLayer from '@/components/ThemedTileLayer'
 import EntityMarker from '@/components/EntityMarker'
 
 const QRCodeModal = dynamic(() => import('@/components/QRCodeModal').then(mod => mod.QRCodeModal), { ssr: false })
@@ -485,7 +486,7 @@ export default function EventsPage() {
               </div>
               <div style={{ height: '600px', borderRadius: '12px', overflow: 'hidden', border: '1px solid var(--border-color)', marginBottom: '24px', position: 'relative', zIndex: 1 }}>
                 <MapContainer center={center} zoom={zoom} style={{ height: '100%', width: '100%' }} ref={mapRef}>
-                  <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                  <ThemedTileLayer />
                   {eventsWithCoords.map(event => (
                     <EntityMarker key={event.id} type="EVENT" position={[event.latitude!, event.longitude!]}>
                       <Popup>

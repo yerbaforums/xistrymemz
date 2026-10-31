@@ -7,7 +7,8 @@ import styles from './page.module.css'
 import AlphabeticalIndex, { type IndexItem } from '@/components/AlphabeticalIndex'
 import { SHOP_CATEGORIES } from '@/lib/shop-categories'
 import { EmptyState } from '@/components/EmptyState'
-import { MapContainer, TileLayer, Popup } from '@/components/LeafletComponents'
+import { MapContainer, Popup } from '@/components/LeafletComponents'
+import ThemedTileLayer from '@/components/ThemedTileLayer'
 import EntityMarker from '@/components/EntityMarker'
 import IpfsImage from '@/components/IpfsImage'
 import type { Map as LeafletMap } from 'leaflet'
@@ -130,7 +131,7 @@ export function ShopsClient({ initialShops }: ShopsClientProps) {
             {mapExpanded ? 'Collapse Map' : 'Expand Map'}
           </button>
           <MapContainer center={getMapCenter()} zoom={4} ref={mapRef} className={styles.map}>
-            <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+            <ThemedTileLayer />
             {shopsWithCoords.map(shop => (
               <EntityMarker
                 key={shop.id}

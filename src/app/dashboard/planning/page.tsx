@@ -13,11 +13,11 @@ import IpfsImage from '@/components/IpfsImage'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 
 const MapContainer = dynamic(() => import('react-leaflet').then(mod => mod.MapContainer), { ssr: false })
-const TileLayer = dynamic(() => import('react-leaflet').then(mod => mod.TileLayer), { ssr: false })
 const Marker = dynamic(() => import('react-leaflet').then(mod => mod.Marker), { ssr: false })
 const Popup = dynamic(() => import('react-leaflet').then(mod => mod.Popup), { ssr: false })
 const Polyline = dynamic(() => import('react-leaflet').then(mod => mod.Polyline), { ssr: false })
 import type { Map as LeafletMap } from 'leaflet'
+import ThemedTileLayer from '@/components/ThemedTileLayer'
 
 let L: typeof import('leaflet')
 if (typeof window !== 'undefined') {
@@ -746,7 +746,7 @@ function TripDetail({ trip: initialTrip, savedLocations, categories: _categories
               {mapReady && (
                 <div className={styles.mapWrapper}>
                   <MapContainer center={customStopLat != null ? [customStopLat, customStopLng!] : [20, 0]} zoom={customStopLat != null ? 14 : 2} className={`${styles.wFull} ${styles.hFull}`}>
-                    <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                    <ThemedTileLayer />
                     <MapClickHandlerComponent onClick={handleMapClick} />
                     {customStopLat != null && customStopLng != null && (
                       <Marker position={[customStopLat, customStopLng]}>
@@ -1080,7 +1080,7 @@ function TripDetail({ trip: initialTrip, savedLocations, categories: _categories
           </div>
           <div className={styles.mapContainer}>
             <MapContainer center={coords.length > 0 ? [coords[0][0], coords[0][1]] : [20, 0]} zoom={coords.length > 0 ? 5 : 2} className={`${styles.wFull} ${styles.hFull}`} ref={mapRef}>
-              <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+              <ThemedTileLayer />
               {canEdit && <MapClickHandlerComponent onClick={(lat, lng) => {
                 setCustomStopLat(lat); setCustomStopLng(lng)
                 setAddingCustomStop(true); setActiveTab('stops')

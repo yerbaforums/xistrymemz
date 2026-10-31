@@ -39,7 +39,8 @@ import TranslateButton from '@/components/TranslateButton'
 import Skeleton from '@/components/Skeleton'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import LinkedItemsSection from '@/components/LinkedItemsSection'
-import { MapContainer, TileLayer, Popup } from '@/components/LeafletComponents'
+import { MapContainer, Popup } from '@/components/LeafletComponents'
+import ThemedTileLayer from '@/components/ThemedTileLayer'
 import EntityMarker from '@/components/EntityMarker'
 
 interface Product {
@@ -1031,10 +1032,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                   zoom={13}
                   style={{ height: '100%', width: '100%', position: 'relative', zIndex: 1 }}
                 >
-                  <TileLayer
-                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                  />
+                  <ThemedTileLayer />
                   <EntityMarker type="PRODUCT" position={[mapLat!, mapLng!]}>
                     <Popup>
                       <strong>{product.title}</strong>

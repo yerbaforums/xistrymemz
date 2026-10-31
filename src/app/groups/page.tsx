@@ -12,7 +12,8 @@ import HashtagInput from '@/components/HashtagInput'
 import Button from '@/components/ui/Button'
 import Breadcrumbs from '@/components/Breadcrumbs'
 import LocationOption from '@/components/LocationOption'
-import { MapContainer, TileLayer, Popup } from '@/components/LeafletComponents'
+import { MapContainer, Popup } from '@/components/LeafletComponents'
+import ThemedTileLayer from '@/components/ThemedTileLayer'
 import EntityMarker from '@/components/EntityMarker'
 import IpfsImage from '@/components/IpfsImage'
 
@@ -243,7 +244,7 @@ export default function GroupsPage() {
         <div>
           <div style={{ height: 400, borderRadius: 12, overflow: 'hidden', border: '1px solid var(--border-color)', marginBottom: 16 }}>
             <MapContainer center={[39.8283, -98.5795]} zoom={4} style={{ height: '100%', width: '100%' }} scrollWheelZoom={true}>
-              <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+              <ThemedTileLayer />
               {filteredGroups.filter(g => g.latitude && g.longitude).map(g => (
                 <EntityMarker key={g.id} type="GROUP" position={[g.latitude!, g.longitude!]}>
                   <Popup>

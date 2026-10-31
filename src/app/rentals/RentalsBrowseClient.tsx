@@ -7,7 +7,8 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import styles from './rentals-browse.module.css'
 import { useSession } from 'next-auth/react'
 import { EmptyState } from '@/components/EmptyState'
-import { MapContainer, TileLayer, Popup } from '@/components/LeafletComponents'
+import { MapContainer, Popup } from '@/components/LeafletComponents'
+import ThemedTileLayer from '@/components/ThemedTileLayer'
 import EntityMarker from '@/components/EntityMarker'
 
 interface RentalItem {
@@ -203,7 +204,7 @@ export default function RentalsBrowseClient({ initialRentals, categories, locati
         <div>
           <div style={{ height: '500px', borderRadius: '12px', overflow: 'hidden', border: '1px solid var(--border-color)' }}>
             <MapContainer center={[39.8283, -98.5795]} zoom={4} style={{ height: '100%', width: '100%' }} scrollWheelZoom={true}>
-              <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+              <ThemedTileLayer />
               {filtered.filter(r => r.latitude && r.longitude).map(item => (
                 <EntityMarker key={item.id} type="RENTAL" position={[item.latitude!, item.longitude!]}>
                   <Popup>

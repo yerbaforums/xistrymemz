@@ -34,7 +34,8 @@ import Skeleton from '@/components/Skeleton'
 import Loading from '@/components/Loading'
 import LinkedItemsSection from '@/components/LinkedItemsSection'
 import Breadcrumbs from '@/components/Breadcrumbs'
-import { MapContainer, TileLayer, Popup } from '@/components/LeafletComponents'
+import { MapContainer, Popup } from '@/components/LeafletComponents'
+import ThemedTileLayer from '@/components/ThemedTileLayer'
 import EntityMarker from '@/components/EntityMarker'
 
 const QRCodeModal = dynamic(() => import('@/components/QRCodeModal').then(mod => mod.QRCodeModal), { ssr: false })
@@ -772,10 +773,7 @@ function EventDetailContent() {
                 <h3>🗺️ Event Location</h3>
                 <div className={styles.mapContainer}>
                   <MapContainer center={center} zoom={13} style={{ height: '100%', width: '100%', position: 'relative', zIndex: 1 }}>
-                    <TileLayer
-                      attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-                      url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                    />
+                    <ThemedTileLayer />
                     <EntityMarker type="EVENT" position={[event.latitude, event.longitude]}>
                       <Popup>
                         <strong>{event.title}</strong>

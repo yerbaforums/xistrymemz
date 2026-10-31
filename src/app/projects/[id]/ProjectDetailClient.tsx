@@ -35,7 +35,8 @@ import HashtagInput from '@/components/HashtagInput'
 import LocationPicker from '@/components/LocationPicker'
 import { PROJECT_CATEGORIES, getCategoryIcon, getCategoryLabel } from '@/lib/project-categories'
 import { EmptyState } from '@/components/EmptyState'
-import { MapContainer as ProjectMapContainer, TileLayer as ProjectTileLayer, Marker as ProjectMarker, Popup as ProjectPopup } from '@/components/LeafletComponents'
+import { MapContainer as ProjectMapContainer, Marker as ProjectMarker, Popup as ProjectPopup } from '@/components/LeafletComponents'
+import ThemedTileLayer from '@/components/ThemedTileLayer'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { useToast } from '@/context/ToastContext'
 import WorkTogether from '@/components/WorkTogether'
@@ -896,10 +897,7 @@ export default function ProjectDetailClient({ project: initialProject, userId, i
                           {project.latitude && project.longitude && (
                             <div className={`${styles.locationMapWrap} ${mapExpanded ? styles.locationMapExpanded : ''}`}>
                               <ProjectMapContainer center={[project.latitude, project.longitude]} zoom={mapExpanded ? 15 : 13} className={styles.locationMap} scrollWheelZoom={mapExpanded}>
-                                <ProjectTileLayer
-                                  attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>'
-                                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                                />
+                                <ThemedTileLayer />
                                 <ProjectMarker position={[project.latitude, project.longitude]}>
                                   <ProjectPopup>{project.location || project.title}</ProjectPopup>
                                 </ProjectMarker>

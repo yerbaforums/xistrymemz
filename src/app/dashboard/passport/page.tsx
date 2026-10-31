@@ -10,9 +10,9 @@ import Loading from '@/components/Loading'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { geocodeLocation, reverseGeocodeLocation } from '@/lib/geocoding'
 import styles from './passport.module.css'
+import ThemedTileLayer from '@/components/ThemedTileLayer'
 
 const MapContainer = dynamic(() => import('react-leaflet').then(m => m.MapContainer), { ssr: false })
-const TileLayer = dynamic(() => import('react-leaflet').then(m => m.TileLayer), { ssr: false })
 const Marker = dynamic(() => import('react-leaflet').then(m => m.Marker), { ssr: false })
 const Popup = dynamic(() => import('react-leaflet').then(m => m.Popup), { ssr: false })
 
@@ -709,7 +709,7 @@ export default function PassportPage() {
           <div className={styles.mapWrapper} style={{ height: mapExpanded ? '550px' : '300px' }}>
             <MapContainer key={`overview-${latitude}-${longitude}`} center={latitude ? [latitude, longitude!] : savedLocations.find(l => l.latitude && l.longitude) ? [savedLocations.find(l => l.latitude && l.longitude)!.latitude!, savedLocations.find(l => l.latitude && l.longitude)!.longitude!] : [20, 0]}
               zoom={latitude || savedLocations.some(l => l.latitude) ? 5 : 2} className={styles.mapFull}>
-              <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+              <ThemedTileLayer />
               {latitude && longitude && (
                 <Marker position={[latitude, longitude]} icon={L.divIcon({ html: '<div style="width:30px;height:30px;border-radius:50%;background:var(--accent-success);display:flex;align-items:center;justify-content:center;font-size:16px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.3)">📍</div>', className: '', iconSize: [30, 30] })}>
                   <Popup><strong>📍 Home</strong><br />{location || 'Your location'}</Popup>
@@ -863,7 +863,7 @@ export default function PassportPage() {
               {mapReady && (
                 <div className={styles.miniMap}>
                   <MapContainer key={addLat + addLng || 'init'} center={addLat && addLng ? [parseFloat(addLat), parseFloat(addLng)] : [20, 0]} zoom={addLat && addLng ? 14 : 2} className={styles.mapFull}>
-                    <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                    <ThemedTileLayer />
                     <MapClickHandlerComponent onClick={handleAddMapClick} />
                     {addLat && addLng && (
                       <Marker position={[parseFloat(addLat), parseFloat(addLng)]}>

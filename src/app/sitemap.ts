@@ -33,7 +33,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ]
 
   try {
-    const [boards, products, events, services, projects, requests, shops, forumPosts, trips, posts, blogs, blogPosts, podcasts] = await Promise.all([
+    const [boards, products, events, services, projects, requests, shops, forumPosts, trips, posts, blogs, blogPosts, podcasts, schools, schoolContents] = await Promise.all([
       prisma.bulletinBoard.findMany({ select: { slug: true, updatedAt: true }, where: { isPublic: true }, take: 500 }),
       prisma.product.findMany({ select: { id: true, updatedAt: true }, where: { published: true }, take: 1000 }),
       prisma.event.findMany({ select: { id: true, updatedAt: true }, take: 500 }),
@@ -51,6 +51,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       prisma.user.findMany({ select: { blogSlug: true, updatedAt: true }, where: { blogSlug: { not: null }, showBlog: true }, take: 500 }),
       prisma.blogPost.findMany({ select: { id: true, slug: true, updatedAt: true, blog: { select: { blogSlug: true } } }, where: { status: 'PUBLISHED' }, take: 500, orderBy: { updatedAt: 'desc' } }),
       prisma.user.findMany({ select: { podcastSlug: true, updatedAt: true }, where: { podcastSlug: { not: null }, showPodcast: true }, take: 500 }),
+      prisma.user.findMany({ select: { schoolSlug: true, updatedAt: true }, where: { schoolSlug: { not: null } }, take: 500 }),
+      prisma.schoolContent.findMany({ select: { id: true, updatedAt: true, user: { select: { schoolSlug: true } } }, take: 500, orderBy: { updatedAt: 'desc' } }),
     ])
 
     const dynamicPages: MetadataRoute.Sitemap = [
@@ -67,6 +69,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ...blogs.filter(b => b.blogSlug).map(b => ({ url: `${baseUrl}/blog/${b.blogSlug}`, lastModified: b.updatedAt, changeFrequency: 'daily' as const, priority: 0.7 })),
       ...blogPosts.filter(bp => bp.blog.blogSlug).map(bp => ({ url: `${baseUrl}/blog/${bp.blog.blogSlug}/${bp.slug}`, lastModified: bp.updatedAt, changeFrequency: 'weekly' as const, priority: 0.6 })),
       ...podcasts.filter(p => p.podcastSlug).map(p => ({ url: `${baseUrl}/podcast/${p.podcastSlug}`, lastModified: p.updatedAt, changeFrequency: 'daily' as const, priority: 0.7 })),
+      ...schools.filter(s => s.schoolSlug).map(s => ({ url: `${baseUrl}/school/${s.schoolSlug}`, lastModified: s.updatedAt, changeFrequency: 'daily' as const, priority: 0.6 })),
+      ...schoolContents.filter(sc => sc.user.schoolSlug).map(sc => ({ url: `${baseUrl}/school/${sc.user.schoolSlug}/content/${sc.id}`, lastModified: sc.updatedAt, changeFrequency: 'weekly' as const, priority: 0.5 })),
     ]
 
     return [...staticPages, ...dynamicPages]

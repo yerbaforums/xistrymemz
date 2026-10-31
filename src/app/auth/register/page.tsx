@@ -222,8 +222,8 @@ function RegisterForm() {
 
   return (
     <div className={styles.authPage}>
-      <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Register' }]} />
       <div className={styles.authContainer}>
+        <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Register' }]} />
         <div className={styles.logo}>
           <Image src="/logo.png" alt="XistrYmemZ" width={40} height={40} style={{marginRight: '10px'}} />
           XistrYmemZ

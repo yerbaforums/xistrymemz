@@ -145,14 +145,24 @@ export async function POST(request: Request) {
       })
     }
 
-    // Generate verification token and send emails
+    // Generate verification token and send emails. Await them: a serverless
+    // function can freeze as soon as the response is sent, which silently
+    // dropped verification links for some signups.
     const verifyToken = randomBytes(32).toString('hex')
     const verifyExpires = new Date(Date.now() + 24 * 60 * 60 * 1000)
-    prisma.verificationToken.create({
+    await prisma.verificationToken.create({
       data: { token: verifyToken, userId: user.id, expiresAt: verifyExpires }
-    }).then(() => sendVerificationEmail(user.email, verifyToken)).catch(() => {})
+    })
 
-    sendWelcomeEmail(user.email, user.name || 'there').catch(() => {})
+    const emailResults = await Promise.allSettled([
+      sendVerificationEmail(user.email, verifyToken),
+      sendWelcomeEmail(user.email, user.name || 'there'),
+    ])
+    for (const result of emailResults) {
+      if (result.status === 'rejected') {
+        console.error('Registration email failed:', result.reason)
+      }
+    }
 
     return NextResponse.json({
       id: user.id,

@@ -7,7 +7,8 @@ import { useRouter } from 'next/navigation'
 import styles from './page.module.css'
 import { useToast } from '@/context/ToastContext'
 import { getUserProfileUrl } from '@/lib/utils'
-import { MapContainer, TileLayer, Popup } from '@/components/LeafletComponents'
+import { MapContainer, Popup } from '@/components/LeafletComponents'
+import ThemedTileLayer from '@/components/ThemedTileLayer'
 import EntityMarker from '@/components/EntityMarker'
 import {
   PROJECT_CATEGORIES,
@@ -457,7 +458,7 @@ export default function PublicProjectsClient({ initialProjects }: PublicProjects
           {viewMode === 'map' ? (
             <div className={styles.mapContainer}>
               <MapContainer center={defaultCenter} zoom={4} style={{ height: '100%', width: '100%' }}>
-                <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                <ThemedTileLayer />
                 {mapLocations.map((loc, i) => (
                   <EntityMarker key={`${loc.id}-${i}`} type={loc.type === 'project' ? 'PROJECT' : 'EVENT'} position={[loc.lat, loc.lng]}>
                     <Popup>

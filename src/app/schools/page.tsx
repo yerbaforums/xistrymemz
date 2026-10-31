@@ -8,7 +8,8 @@ import Skeleton from '@/components/Skeleton'
 import Breadcrumbs from '@/components/Breadcrumbs'
 import { humanizeEnum } from '@/lib/utils'
 import { SCHOOL_CATEGORIES, SCHOOL_CATEGORY_MAP } from '@/lib/school-categories'
-import { MapContainer, TileLayer, Popup } from '@/components/LeafletComponents'
+import { MapContainer, Popup } from '@/components/LeafletComponents'
+import ThemedTileLayer from '@/components/ThemedTileLayer'
 import IpfsImage from '@/components/IpfsImage'
 
 interface School {
@@ -197,7 +198,7 @@ export default function SchoolsPage() {
         ) : viewMode === 'map' ? (
           <div style={{ height: 500, borderRadius: 12, overflow: 'hidden', border: '1px solid var(--border-color)' }}>
             <MapContainer center={[39.8283, -98.5795]} zoom={4} style={{ height: '100%', width: '100%' }} scrollWheelZoom={true}>
-              <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+              <ThemedTileLayer />
               <Popup><strong>Map view for schools coming soon with location data</strong></Popup>
             </MapContainer>
           </div>

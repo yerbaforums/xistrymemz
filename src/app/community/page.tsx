@@ -15,7 +15,8 @@ import ActiveStatus from '@/components/ActiveStatus'
 import LookingForCollaboratorsBadge from '@/components/LookingForCollaboratorsBadge'
 import Breadcrumbs from '@/components/Breadcrumbs'
 import ConstellationExplorer from '@/components/ConstellationExplorer'
-import { MapContainer, TileLayer, Popup } from '@/components/LeafletComponents'
+import { MapContainer, Popup } from '@/components/LeafletComponents'
+import ThemedTileLayer from '@/components/ThemedTileLayer'
 import EntityMarker from '@/components/EntityMarker'
 import Button from '@/components/ui/Button'
 import IpfsImage from '@/components/IpfsImage'
@@ -388,7 +389,7 @@ export default function CommunityPage() {
             <div>
               <div style={{ height: 500, borderRadius: 12, overflow: 'hidden', border: '1px solid var(--border-color)' }}>
                 <MapContainer center={[39.8283, -98.5795]} zoom={4} style={{ height: '100%', width: '100%' }} scrollWheelZoom={true}>
-                  <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                  <ThemedTileLayer />
                   {filteredMembers.filter(m => m.latitude && m.longitude).map(m => (
                     <EntityMarker key={m.id} type="MEMBER" position={[m.latitude!, m.longitude!]}>
                       <Popup>

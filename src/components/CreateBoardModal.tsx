@@ -4,7 +4,8 @@ import { useState, useEffect } from 'react'
 import dynamic from 'next/dynamic'
 import { EmptyState } from '@/components/EmptyState'
 import styles from './CreateBoardModal.module.css'
-import { MapContainer as BoardMapContainer, TileLayer as BoardTileLayer, Marker as BoardMarker } from '@/components/LeafletComponents'
+import { MapContainer as BoardMapContainer, Marker as BoardMarker } from '@/components/LeafletComponents'
+import ThemedTileLayer from '@/components/ThemedTileLayer'
 import type { LeafletMouseEvent } from 'leaflet'
 
 const BoardClickHandler = dynamic(() => import('./BoardMapClickHandler').then(m => m.BoardMapClickHandler), { ssr: false })
@@ -202,10 +203,7 @@ export default function CreateBoardModal({ onClose, onCreated, initialCity, init
               </button>
               <div className={styles.mapWrap}>
                 <BoardMapContainer center={mapCenter} zoom={12} className={styles.map} scrollWheelZoom={true}>
-                  <BoardTileLayer
-                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>'
-                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                  />
+                  <ThemedTileLayer />
                   <BoardClickHandler onClick={handleMapClick} />
                   {mapMarker && <BoardMarker position={mapMarker} />}
                 </BoardMapContainer>

@@ -1,0 +1,38 @@
+.prompt {
+  position: fixed;
+  right: 20px;
+  bottom: 24px;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.15s, transform 0.15s;
+}
+
+.prompt:hover {
+  border-color: var(--accent-primary);
+  transform: translateY(-1px);
+}
+
+.prompt:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+  .prompt {
+    right: 12px;
+    bottom: 88px;
+    padding: 8px 14px;
+    font-size: 0.8125rem;
+  }
+}
