@@ -2,29 +2,69 @@ import { setVapidDetails, sendNotification } from 'web-push'
 import { prisma } from '@/lib/prisma'
 
 let configured = false
+let warnedMalformed = false
+
+/** Decoded length of a base64url string, or -1 when it cannot be decoded. */
+function base64UrlByteLength(value: string): number {
+  try {
+    return Buffer.from(value, 'base64url').length
+  } catch {
+    return -1
+  }
+}
+
+/**
+ * VAPID keys are fixed-size: public = 65-byte uncompressed P-256 point
+ * (87 base64url chars), private = 32-byte scalar (43 chars). A truncated
+ * copy/paste in the dashboard otherwise reports "configured" while every
+ * browser subscribe fails — validate shape here so status stays honest.
+ */
+export function isValidVapidPublicKey(value: string | null | undefined): boolean {
+  return typeof value === 'string' && value.length > 0 && base64UrlByteLength(value) === 65
+}
+
+export function isValidVapidPrivateKey(value: string | null | undefined): boolean {
+  return typeof value === 'string' && value.length > 0 && base64UrlByteLength(value) === 32
+}
 
 export function getVapidPublicKey(): string | null {
-  return (
+  const raw =
     process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ||
     process.env.VAPID_PUBLIC_KEY ||
     null
-  )
+  if (!raw) return null
+  if (!isValidVapidPublicKey(raw)) {
+    if (!warnedMalformed) {
+      warnedMalformed = true
+      console.warn(`[push] VAPID public key malformed (length ${raw.length}, expected 87-char base64url from a 65-byte key) — check the Vercel env value for truncation`)
+    }
+    return null
+  }
+  return raw
 }
 
 export function isPushConfigured(): boolean {
-  return Boolean(getVapidPublicKey() && process.env.VAPID_PRIVATE_KEY)
+  return Boolean(
+    getVapidPublicKey() &&
+    isValidVapidPrivateKey(process.env.VAPID_PRIVATE_KEY),
+  )
 }
 
 function ensureConfigured(): boolean {
   if (configured) return true
   const publicKey = getVapidPublicKey()
   const privateKey = process.env.VAPID_PRIVATE_KEY
-  if (!publicKey || !privateKey) return false
-  setVapidDetails(
-    process.env.VAPID_SUBJECT || 'mailto:noreply@xistrymemz.xyz',
-    publicKey,
-    privateKey,
-  )
+  if (!publicKey || !isValidVapidPrivateKey(privateKey)) return false
+  try {
+    setVapidDetails(
+      process.env.VAPID_SUBJECT || 'mailto:noreply@xistrymemz.xyz',
+      publicKey,
+      privateKey as string,
+    )
+  } catch (err) {
+    console.warn('[push] setVapidDetails failed:', err instanceof Error ? err.message : err)
+    return false
+  }
   configured = true
   return true
 }

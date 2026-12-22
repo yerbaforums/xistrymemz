@@ -442,19 +442,21 @@ export default function DashboardProjectsClient({ initialProjects }: DashboardPr
                   <p className={styles.cardDesc}>{project.description}</p>
                 )}
 
-                {project.goals && parseGoals(project.goals).length > 0 && (
-                  <div className={styles.goals}>
-                    <strong>Goals</strong>
-                    <ul>
-                      {parseGoals(project.goals).slice(0, 3).map((goal) => (
-                        <li key={goal.id}>{goal.text.replace(/^[-•]\s*/, '')}</li>
-                      ))}
-                    </ul>
-                    {parseGoals(project.goals).length > 3 && (
-                      <span>+{parseGoals(project.goals).length - 3} more</span>
-                    )}
-                  </div>
-                )}
+                {project.goals && (() => {
+                  const goals = parseGoals(project.goals)
+                  if (goals.length === 0) return null
+                  return (
+                    <div className={styles.goals}>
+                      <strong>Goals</strong>
+                      <ul>
+                        {goals.slice(0, 3).map((goal) => (
+                          <li key={goal.id}>{goal.text.replace(/^[-•]\s*/, '')}</li>
+                        ))}
+                      </ul>
+                      {goals.length > 3 && <span>+{goals.length - 3} more</span>}
+                    </div>
+                  )
+                })()}
 
                 {project.resources && (() => {
                   try {

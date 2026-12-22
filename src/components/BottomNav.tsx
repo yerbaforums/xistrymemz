@@ -30,6 +30,7 @@ export default function BottomNav() {
     if (!isAuthenticated) return
     let cancelled = false
     const load = async () => {
+      if (document.visibilityState === 'hidden') return
       try {
         const res = await fetch('/api/notifications/unread')
         if (!res.ok) return
@@ -39,7 +40,13 @@ export default function BottomNav() {
     }
     void load()
     const timer = setInterval(load, 60000)
-    return () => { cancelled = true; clearInterval(timer) }
+    const onVisibility = () => { if (document.visibilityState === 'visible') void load() }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      cancelled = true
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
   }, [isAuthenticated, pathname])
 
   if (pathname?.startsWith('/auth')) return null

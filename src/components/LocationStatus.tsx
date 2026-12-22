@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
-import { useToast } from '@/context/ToastContext'
 import { shortenLocation } from '@/lib/geocoding'
 
 interface LocationData {
@@ -17,9 +16,11 @@ interface LocationData {
 export default function LocationStatus() {
   const [loc, setLoc] = useState<LocationData | null>(null)
   const [loading, setLoading] = useState(true)
-  const { error: toastError } = useToast()
 
   const fetchLoc = useCallback(async () => {
+    // Background tabs don't need a fresh header pill — saves a request a
+    // minute per open tab and avoids error-toast spam on flaky networks.
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
     try {
       const res = await fetch('/api/users/me', { credentials: 'include' })
       if (!res.ok) return
@@ -34,18 +35,25 @@ export default function LocationStatus() {
           traveling: data.user.traveling || false
         })
       }
-    } catch { toastError('Failed to load location') }
+    } catch { /* header pill is progressive enhancement — stay silent */ }
     finally { setLoading(false) }
   }, [])
 
   useEffect(() => {
     fetchLoc()
-    const interval = setInterval(fetchLoc, 5000)
+    const interval = setInterval(fetchLoc, 60000)
     const onFocus = () => fetchLoc()
     const onTravel = () => fetchLoc()
+    const onVisibility = () => { if (document.visibilityState === 'visible') fetchLoc() }
     window.addEventListener('focus', onFocus)
     window.addEventListener('traveling-changed', onTravel)
-    return () => { clearInterval(interval); window.removeEventListener('focus', onFocus); window.removeEventListener('traveling-changed', onTravel) }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      clearInterval(interval)
+      window.removeEventListener('focus', onFocus)
+      window.removeEventListener('traveling-changed', onTravel)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
   }, [fetchLoc])
 
   if (loading) {

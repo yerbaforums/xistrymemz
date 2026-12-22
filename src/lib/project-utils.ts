@@ -65,7 +65,7 @@ function uid(): string {
 function parseOldFormat(text: string): { id: string; text: string; order: number; status: 'active' }[] {
   return text
     .split('\n')
-    .map(line => line.trim())
+    .map(line => line.trim().replace(/^[-•]\s*/, ''))
     .filter(Boolean)
     .map((text, i) => ({ id: uid(), text, order: i, status: 'active' as const }))
 }
@@ -75,12 +75,12 @@ const GOAL_STATUSES: ProjectGoal['status'][] = ['active', 'completed', 'cancelle
 /** Normalize any stored goal entry (string, partial object, legacy line) to a full ProjectGoal. */
 export function normalizeGoal(entry: unknown, index: number): ProjectGoal | null {
   if (typeof entry === 'string') {
-    const text = entry.trim()
+    const text = entry.trim().replace(/^[-•]\s*/, '')
     return text ? { id: uid(), text, order: index, status: 'active' } : null
   }
   if (entry && typeof entry === 'object') {
     const g = entry as Partial<ProjectGoal> & { title?: string }
-    const text = (g.text || g.title || '').trim()
+    const text = (g.text || g.title || '').trim().replace(/^[-•]\s*/, '')
     if (!text) return null
     return {
       id: typeof g.id === 'string' && g.id ? g.id : uid(),

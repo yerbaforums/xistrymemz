@@ -9,6 +9,16 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   return outputArray
 }
 
+/** VAPID public keys are 65 bytes (87 base64url chars) — anything else is a truncated/misconfigured server value. */
+export function isValidVapidPublicKey(value: string | null | undefined): value is string {
+  if (!value) return false
+  try {
+    return urlBase64ToUint8Array(value).length === 65
+  } catch {
+    return false
+  }
+}
+
 export function isPushSupported(): boolean {
   return (
     typeof window !== 'undefined' &&
@@ -38,7 +48,9 @@ export async function subscribeToPush(): Promise<string> {
   if (permission !== 'granted') throw new Error('Notification permission denied')
 
   const publicKey = await fetchVapidPublicKey()
-  if (!publicKey) throw new Error('Push is not configured on the server')
+  if (!isValidVapidPublicKey(publicKey)) {
+    throw new Error('Push is not configured correctly on the server (invalid VAPID public key)')
+  }
 
   const registration = await navigator.serviceWorker.ready
   const existing = await registration.pushManager.getSubscription()
