@@ -95,11 +95,15 @@ export default function LocationStatus() {
         border: loc.traveling
           ? '1px solid rgba(255, 193, 7, 0.3)'
           : '1px solid rgba(0, 217, 255, 0.2)',
-        color: loc.traveling ? '#ffc107' : 'var(--accent-primary)'
+        color: loc.traveling ? '#ffc107' : 'var(--accent-primary)',
+        // Never let the pill push the hamburger/logo off small screens.
+        maxWidth: '42vw',
+        minWidth: 0,
+        flexShrink: 1,
       }}
     >
       {loc.traveling ? '✈️' : '📍'}
-      <span>{displayLocation}</span>
+      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{displayLocation}</span>
       {loc.traveling && (
         <span style={{ opacity: 0.6, marginLeft: '2px' }}>traveling</span>
       )}

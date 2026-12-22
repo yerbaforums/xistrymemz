@@ -14,6 +14,7 @@ function ShareContent() {
 
   return (
     <main style={{ maxWidth: '42rem', margin: '0 auto', padding: '2rem 1rem' }}>
+      <section style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', borderRadius: 16, padding: '1.5rem' }}>
       <h1>Shared to XistrYmemZ</h1>
       {shared ? (
         <>
@@ -31,6 +32,7 @@ function ShareContent() {
         <Link href={shared ? `/?share=${encodeURIComponent(shared)}` : '/'}>Continue to XistrYmemZ</Link>
         <Link href="/">Home</Link>
       </div>
+      </section>
     </main>
   )
 }

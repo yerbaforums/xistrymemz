@@ -72,12 +72,12 @@ export default function ImageUploader({
       if (![...formData.keys()].length) return
 
       const res = await fetch('/api/upload', { method: 'POST', body: formData })
-      if (!res.ok) throw new Error('Upload failed')
-      const data = await res.json()
+      const data = await res.json().catch(() => null)
+      if (!res.ok) throw new Error((data as { error?: string } | null)?.error || 'Upload failed')
       const newUrls = Array.isArray(data.uploads) ? (data.uploads as Array<{ url: string }>).map((u) => u.url) : [data.url]
       onChange([...images, ...newUrls])
-    } catch {
-      toastError('Failed to upload images')
+    } catch (err) {
+      toastError(err instanceof Error && err.message !== 'Upload failed' ? err.message : 'Failed to upload images')
     } finally {
       setUploading(false)
       if (inputRef.current) inputRef.current.value = ''
@@ -133,13 +133,13 @@ export default function ImageUploader({
       const formData = new FormData()
       formData.append('file', uploadFile)
       const res = await fetch('/api/upload', { method: 'POST', body: formData })
-      if (!res.ok) throw new Error('Upload failed')
-      const data = await res.json()
+      const data = await res.json().catch(() => null)
+      if (!res.ok) throw new Error((data as { error?: string } | null)?.error || 'Upload failed')
       const url = Array.isArray(data.uploads) ? (data.uploads[0] as { url: string })?.url : data.url
       if (!url) throw new Error('No URL returned')
       onVideoUrlChange(url)
-    } catch {
-      toastError('Failed to upload video')
+    } catch (err) {
+      toastError(err instanceof Error && err.message !== 'Upload failed' ? err.message : 'Failed to upload video')
     } finally {
       setVideoUploading(false)
       setVideoOptimizing(false)
@@ -157,7 +157,7 @@ export default function ImageUploader({
               type="button"
               onClick={() => onChange(images.filter((_, idx) => idx !== i))}
               aria-label="Remove image"
-              style={{ position: 'absolute', top: 2, right: 2, width: 20, height: 20, borderRadius: '50%', border: 'none', background: 'rgba(0,0,0,0.6)', color: '#fff', cursor: 'pointer', fontSize: '12px', lineHeight: '20px', textAlign: 'center', padding: 0 }}
+              style={{ position: 'absolute', top: 2, right: 2, width: 28, height: 28, borderRadius: '50%', border: 'none', background: 'rgba(0,0,0,0.6)', color: '#fff', cursor: 'pointer', fontSize: '16px', lineHeight: '28px', textAlign: 'center', padding: 0 }}
             >×</button>
           </div>
         ))}
@@ -167,9 +167,10 @@ export default function ImageUploader({
             onClick={handleSelect}
             disabled={uploading}
             title="Upload images"
-            style={{ width: 56, height: 56, borderRadius: '8px', border: '2px dashed var(--border-color)', background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem', color: 'var(--text-secondary)' }}
+            style={{ width: 56, height: 56, borderRadius: '8px', border: '2px dashed var(--border-color)', background: 'transparent', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, fontSize: '1.2rem', color: 'var(--text-secondary)' }}
           >
             {uploading ? '...' : '🖼️'}
+            {!uploading && <span style={{ fontSize: '0.6rem', lineHeight: 1 }}>Photo</span>}
           </button>
         )}
 
@@ -185,7 +186,7 @@ export default function ImageUploader({
                 type="button"
                 onClick={() => { onVideoUrlChange!(null); setVideoDuration(null) }}
                 aria-label="Remove video"
-                style={{ position: 'absolute', top: 2, right: 2, width: 20, height: 20, borderRadius: '50%', border: 'none', background: 'rgba(0,0,0,0.6)', color: '#fff', cursor: 'pointer', fontSize: '12px', lineHeight: '20px', textAlign: 'center', padding: 0 }}
+                style={{ position: 'absolute', top: 2, right: 2, width: 28, height: 28, borderRadius: '50%', border: 'none', background: 'rgba(0,0,0,0.6)', color: '#fff', cursor: 'pointer', fontSize: '16px', lineHeight: '28px', textAlign: 'center', padding: 0 }}
               >×</button>
               <span style={{ position: 'absolute', bottom: 2, left: 4, fontSize: '10px', color: '#fff', background: 'rgba(0,0,0,0.55)', borderRadius: 4, padding: '0 4px' }}>
                 ▶ {videoDuration ? formatDuration(videoDuration) : 'Video'}

@@ -183,15 +183,27 @@ export async function POST(request: Request) {
           }
         }).catch(() => {})
       } catch (ipfsErr) {
-        console.warn('IPFS upload failed, saving locally as fallback:', ipfsErr)
-        // Fallback: save to local filesystem (dev only)
-        const uploadDir = join(process.cwd(), 'public', 'uploads', session.user.id)
-        if (!existsSync(uploadDir)) {
-          await mkdir(uploadDir, { recursive: true })
+        console.warn('IPFS upload failed, trying fallbacks:', ipfsErr instanceof Error ? ipfsErr.message : ipfsErr)
+        if (mimeType.startsWith('image/') && compressed.length <= 1500000) {
+          // Resilient fallback when pinning is unavailable (missing/invalid
+          // Pinata credentials, no local node): the already-compressed image
+          // travels as a data URI in the stored URL field. IpfsImage passes
+          // non-IPFS URLs through untouched, so every render path works.
+          // Only reachable while IPFS is broken; normal path resumes when
+          // credentials are configured.
+          url = `data:${mimeType};base64,${compressed.toString('base64')}`
+        } else if (!process.env.VERCEL) {
+          // Local dev fallback: writable filesystem.
+          const uploadDir = join(process.cwd(), 'public', 'uploads', session.user.id)
+          if (!existsSync(uploadDir)) {
+            await mkdir(uploadDir, { recursive: true })
+          }
+          const filepath = join(uploadDir, safeFilename)
+          await writeFile(filepath, compressed)
+          url = `/uploads/${session.user.id}/${safeFilename}`
+        } else {
+          throw new Error('Image storage is temporarily unavailable. Please try again later.')
         }
-        const filepath = join(uploadDir, safeFilename)
-        await writeFile(filepath, compressed)
-        url = `/uploads/${session.user.id}/${safeFilename}`
       }
 
       return { url, mimeType, size: fileSize }

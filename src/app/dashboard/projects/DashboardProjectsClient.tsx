@@ -18,6 +18,7 @@ import {
   getCategoryIcon,
   getCategoryLabel,
 } from '@/lib/project-categories'
+import { parseGoals } from '@/lib/project-utils'
 
 interface ProjectData {
   id: string
@@ -188,7 +189,7 @@ export default function DashboardProjectsClient({ initialProjects }: DashboardPr
       result = result.filter(p =>
         p.title.toLowerCase().includes(q) ||
         p.description?.toLowerCase().includes(q) ||
-        p.goals?.toLowerCase().includes(q)
+        parseGoals(p.goals).some(g => g.text.toLowerCase().includes(q))
       )
     }
 
@@ -441,14 +442,17 @@ export default function DashboardProjectsClient({ initialProjects }: DashboardPr
                   <p className={styles.cardDesc}>{project.description}</p>
                 )}
 
-                {project.goals && (
+                {project.goals && parseGoals(project.goals).length > 0 && (
                   <div className={styles.goals}>
                     <strong>Goals</strong>
                     <ul>
-                      {project.goals.split('\n').filter(g => g.trim()).slice(0, 3).map((goal, i) => (
-                        <li key={i}>{goal.replace(/^[-•]\s*/, '')}</li>
+                      {parseGoals(project.goals).slice(0, 3).map((goal) => (
+                        <li key={goal.id}>{goal.text.replace(/^[-•]\s*/, '')}</li>
                       ))}
                     </ul>
+                    {parseGoals(project.goals).length > 3 && (
+                      <span>+{parseGoals(project.goals).length - 3} more</span>
+                    )}
                   </div>
                 )}
 

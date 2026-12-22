@@ -283,7 +283,7 @@ export default function Header() {
         </button>
         <Link href={isAuthenticated ? '/dashboard/overview' : '/'} className={styles.logo}>
           <Image src="/logo.png" alt="XistrYmemZ" width={36} height={36} />
-          <span>XistrYmemZ</span>
+          <span className={styles.logoText}>XistrYmemZ</span>
         </Link>
 
         {/* Desktop Navigation */}

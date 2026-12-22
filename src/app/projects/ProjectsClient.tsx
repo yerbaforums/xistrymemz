@@ -17,6 +17,7 @@ import {
   getCategoryLabel,
 } from '@/lib/project-categories'
 import { getProjectStatusIcon, getProjectStatusLabel } from '@/lib/project-status'
+import { parseGoals } from '@/lib/project-utils'
 
 
 interface ProjectEvent {
@@ -164,7 +165,7 @@ export default function PublicProjectsClient({ initialProjects }: PublicProjects
       result = result.filter(p =>
         p.title.toLowerCase().includes(q) ||
         p.description?.toLowerCase().includes(q) ||
-        p.goals?.toLowerCase().includes(q)
+        parseGoals(p.goals).some(g => g.text.toLowerCase().includes(q))
       )
     }
 
@@ -219,17 +220,8 @@ export default function PublicProjectsClient({ initialProjects }: PublicProjects
     return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
   }
 
-  const parseGoalsList = (goals: string | null): string[] => {
-    if (!goals) return []
-    const trimmed = goals.trim()
-    if (trimmed.startsWith('[')) {
-      try {
-        const parsed = JSON.parse(trimmed)
-        if (Array.isArray(parsed)) return parsed.map((g: { text?: string }) => g.text || '').filter(Boolean)
-      } catch {}
-    }
-    return trimmed.split('\n').filter(g => g.trim()).slice(0, 3)
-  }
+  const parseGoalsList = (goals: string | null): string[] =>
+    parseGoals(goals).map((g) => g.text).filter(Boolean)
 
   const nextEvent = (events: ProjectEvent[]) => {
     const upcoming = events

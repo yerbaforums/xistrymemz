@@ -1,5 +1,5 @@
 /* XistrYmemZ Service Worker — network-first data, cache-first static, offline shell, Web Push, background sync. */
-const CACHE_VERSION = 'xistry-v5';
+const CACHE_VERSION = 'xistry-v6';
 const STATIC_CACHE = CACHE_VERSION + '-static';
 const PAGE_CACHE = CACHE_VERSION + '-pages';
 const IMAGE_CACHE = CACHE_VERSION + '-images';
@@ -189,14 +189,18 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigations: network-first with the home page as offline shell — but
-  // ONLY for public pages. Authenticated HTML (dashboard, messages,
-  // settings, orders…) must never be written to Cache Storage: on a shared
-  // or lost device the next person could read it offline. Protected
-  // navigations fall through to the network uncached (mirrors the
-  // PROTECTED lists in src/middleware.ts, locale prefixes stripped).
+  // Navigations are NETWORK-ONLY since v6: caching HTML strands installed
+  // apps on the previous deployment's chunks after a deploy (client-side
+  // navigation then throws into the error boundary). Offline, fall back to
+  // the precached home shell only. (v5 already excluded protected pages;
+  // v6 drops page caching entirely for deploy safety.)
   if (request.mode === 'navigate' || request.headers.get('accept')?.includes('text/html')) {
-    if (isProtectedNavigation(url.pathname)) return;
-    event.respondWith(networkFirst(request, '/'));
+    event.respondWith(
+      fetch(request).catch(async () => {
+        const cached = (await caches.match(request)) || (await caches.match('/'));
+        if (cached) return cached;
+        throw new Error('Offline and no cached shell');
+      }),
+    );
   }
 });

@@ -62,6 +62,12 @@ export async function uploadToIPFS(buffer: Buffer, fileName: string): Promise<{ 
       console.warn('Pinata upload failed, falling back to local IPFS:', err)
     }
   }
+  // On serverless there is no local IPFS node at 127.0.0.1:5001 — fail fast
+  // (unless one was explicitly configured) so callers can use their fallback
+  // instead of burning the function budget on connection timeouts.
+  if (process.env.VERCEL && !process.env.IPFS_API_URL) {
+    throw new Error('IPFS not configured (no Pinata credentials, no local node)')
+  }
   return uploadToLocalNode(buffer, fileName)
 }
 

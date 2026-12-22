@@ -1034,6 +1034,27 @@
 }
 
 @media (max-width: 768px) {
+  .container {
+    padding: 0 10px;
+    gap: 8px;
+  }
+
+  .logo {
+    font-size: 1rem;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .logo img {
+    height: 28px;
+  }
+
+  .menuBtn {
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+  }
+
   .nav {
     display: none;
   }
@@ -1063,6 +1084,12 @@
   }
 
   .localeSwitcher {
+    display: none;
+  }
+}
+
+@media (max-width: 400px) {
+  .logoText {
     display: none;
   }
 }

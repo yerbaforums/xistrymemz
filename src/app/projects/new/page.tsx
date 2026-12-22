@@ -222,8 +222,12 @@ export default function NewProjectPage() {
         donationCurrency: goalCurrency,
         donationDescription: donationDescription || null,
         donationAddresses: selectedDonationAddrs.length > 0 ? JSON.stringify(selectedDonationAddrs) : null,
-        goals: goals || null,
-        mileposts: mileposts || null,
+        goals: goals.trim()
+          ? JSON.stringify(goals.split('\n').map(l => l.trim()).filter(Boolean).map((text, i) => ({ id: `cg_${i}`, text, order: i, status: 'active' as const })))
+          : null,
+        mileposts: mileposts.trim()
+          ? JSON.stringify(mileposts.split('\n').map(l => l.trim()).filter(Boolean).map((title, i) => ({ id: `cm_${i}`, title, order: i, completed: false })))
+          : null,
         phases: phases.length > 0 ? JSON.stringify(phases) : null,
         hashtags,
         published,

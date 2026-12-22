@@ -67,7 +67,7 @@ export default function InstallPrompt() {
       role="dialog"
       aria-label="Install XistrYmemZ"
       style={{
-        position: 'fixed', left: '0.75rem', right: '0.75rem', bottom: '4.75rem', zIndex: 60,
+        position: 'fixed', left: '0.75rem', right: '0.75rem', bottom: 'calc(76px + env(safe-area-inset-bottom, 0px))', zIndex: 60,
         maxWidth: '28rem', margin: '0 auto', padding: '0.9rem 1rem', borderRadius: '0.9rem',
         background: 'var(--surface, #171717)', color: 'inherit', boxShadow: '0 10px 30px rgba(0,0,0,0.35)',
       }}

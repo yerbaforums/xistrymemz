@@ -11,7 +11,9 @@
 }
 
 .backLink {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
   color: var(--text-secondary);
   margin-bottom: 24px;
   font-size: 0.875rem;
@@ -302,6 +304,7 @@
 .stat {
   display: flex;
   justify-content: space-between;
+  gap: 12px;
   padding: 8px 0;
   border-bottom: 1px solid var(--border-color);
   font-size: 0.9rem;
@@ -313,11 +316,15 @@
 
 .stat span:first-child {
   color: var(--text-secondary);
+  flex-shrink: 0;
 }
 
 .stat span:last-child {
   color: var(--text-primary);
   font-weight: 500;
+  min-width: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 
 .joinerList {
@@ -1035,4 +1042,29 @@
   color: var(--accent-success);
   font-weight: 600;
   white-space: nowrap;
+}
+
+/* Small phones: title takes the full row, actions wrap beneath it instead
+   of squeezing the title into a narrow column. */
+@media (max-width: 640px) {
+  .titleRow {
+    flex-wrap: wrap;
+  }
+
+  .titleRow h1 {
+    flex: 1 1 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .titleActions {
+    flex-wrap: wrap;
+  }
+
+  .editBtn,
+  .deleteBtn {
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+  }
 }
