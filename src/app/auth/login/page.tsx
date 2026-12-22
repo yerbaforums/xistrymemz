@@ -68,14 +68,20 @@ function LoginForm() {
       })
 
       if (result?.error || result?.ok === false) {
-        setError('Invalid email or password')
+        const rateLimited = /too many|rate/i.test(result?.error || '')
+        setError(rateLimited
+          ? 'Too many sign-in attempts. Please wait a minute, then try once more.'
+          : 'Invalid email or password')
         setLoading(false)
       } else {
         router.push(callbackUrl)
       }
     } catch (err) {
       console.error('Login error:', err)
-      setError('An error occurred. Please try again.')
+      const msg = err instanceof Error ? err.message : ''
+      setError(/429|too many|rate/i.test(msg)
+        ? 'Too many sign-in attempts. Please wait a minute, then try once more.'
+        : 'An error occurred. Please try again.')
       setLoading(false)
     }
   }

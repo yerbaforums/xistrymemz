@@ -16,6 +16,40 @@ if (!process.env.NEXTAUTH_SECRET) {
   throw new Error('NEXTAUTH_SECRET environment variable is not set')
 }
 
+// Per-email failed-login throttle (defense in depth behind the middleware
+// per-IP bucket). 5 failures within 15 minutes locks that email for 15
+// minutes. In-memory per instance — imperfect on serverless, but combined
+// with the IP bucket it stops single-account credential stuffing without
+// locking out shared-IP households.
+const LOGIN_MAX_FAILURES = 5
+const LOGIN_WINDOW_MS = 15 * 60 * 1000
+const LOGIN_LOCK_MS = 15 * 60 * 1000
+interface LoginFailEntry { count: number; firstAt: number; lockedUntil: number }
+declare global { var loginFailureStore: Map<string, LoginFailEntry> | undefined }
+if (!global.loginFailureStore) global.loginFailureStore = new Map()
+const loginFailures = global.loginFailureStore
+
+function isLoginLocked(key: string): boolean {
+  const entry = loginFailures.get(key)
+  if (!entry) return false
+  if (entry.lockedUntil > Date.now()) return true
+  if (Date.now() - entry.firstAt > LOGIN_WINDOW_MS) loginFailures.delete(key)
+  return false
+}
+function recordLoginFailure(key: string): void {
+  const now = Date.now()
+  const entry = loginFailures.get(key)
+  if (!entry || now - entry.firstAt > LOGIN_WINDOW_MS) {
+    loginFailures.set(key, { count: 1, firstAt: now, lockedUntil: 0 })
+    return
+  }
+  entry.count++
+  if (entry.count >= LOGIN_MAX_FAILURES) entry.lockedUntil = now + LOGIN_LOCK_MS
+}
+function recordLoginSuccess(key: string): void {
+  loginFailures.delete(key)
+}
+
 function oauthEnv(name: string): string | undefined {
   const v = (process.env[name] || '').trim()
   return v ? v : undefined
@@ -63,13 +97,20 @@ export const authOptions: NextAuthOptions = {
           return null
         }
 
+        const loginKey = normalizeEmail(credentials.email)
+        if (isLoginLocked(loginKey)) {
+          return null
+        }
+
         const user = await findUserByEmail(credentials.email)
 
         if (!user) {
+          recordLoginFailure(loginKey)
           return null
         }
 
         if (!user.password) {
+          recordLoginFailure(loginKey)
           return null
         }
 
@@ -78,8 +119,10 @@ export const authOptions: NextAuthOptions = {
           user.password
         )
         if (!isPasswordValid) {
+          recordLoginFailure(loginKey)
           return null
         }
+        recordLoginSuccess(loginKey)
 
         const adminEmails = (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim().toLowerCase()).filter(Boolean)
         const adminNames = (process.env.ADMIN_NAMES || '').split(',').map(n => n.trim().toLowerCase()).filter(Boolean)

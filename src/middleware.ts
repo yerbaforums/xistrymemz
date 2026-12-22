@@ -128,7 +128,12 @@ function getClientIP(request: NextRequest): string {
 }
 
 const RATE_LIMIT_CONFIGS = {
-  auth: { interval: 60 * 1000, maxRequests: 10 },
+  // Per-IP auth budget. Raised from 10/min after it locked out legitimate
+  // sign-ins behind shared IPs (household NAT, adb reverse, mobile retries —
+  // credentials callback 429 surfaced as a generic login failure). Primary
+  // brute-force defence is now the per-email failed-attempt lockout in
+  // src/lib/auth.ts authorize(); this IP bucket is the coarse backstop.
+  auth: { interval: 60 * 1000, maxRequests: 30 },
   register: { interval: 60 * 1000, maxRequests: 30 },
   search: { interval: 60 * 1000, maxRequests: 30 },
   write: { interval: 60 * 1000, maxRequests: 60 },
@@ -145,8 +150,9 @@ function getRouteType(path: string, method: string): RouteType | null {
   // '/api/auth/[...nextauth]', which never appears in a request path, so
   // sign-in callbacks silently fell into the loose write bucket instead.)
   // Registration gets its own generous budget: one clean signup costs ~2 auth
-  // hits (register + callback), so the shared 10/min IP bucket locked out
-  // double-submitters and shared-IP users. Login/callback stay tight.
+  // hits (register + callback), so the shared IP bucket locked out
+  // double-submitters and shared-IP users. Per-email lockout in authorize()
+  // carries the credential-stuffing protection.
   if (path === '/api/auth/register' && method === 'POST') return 'register'
   if (path.includes('/api/auth/login') || path.includes('/api/auth/register') ||
       path.includes('/api/auth/forgot-password') || path.includes('/api/auth/reset-password') ||
