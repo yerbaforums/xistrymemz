@@ -2,10 +2,12 @@ import { NextResponse } from '@/lib/api-helpers'
 import { prisma } from '@/lib/prisma'
 
 export async function GET() {
-  const [userCount, postCount] = await Promise.all([
+  const [userCount, forumPostCount, postCount] = await Promise.all([
     prisma.user.count(),
-    prisma.forumPost.count()
+    prisma.forumPost.count(),
+    prisma.post.count()
   ])
+  const postCountTotal = forumPostCount + postCount
 
   return NextResponse.json({
     version: '2.1',
@@ -15,7 +17,7 @@ export async function GET() {
     openRegistrations: true,
     usage: {
       users: { total: userCount, activeHalfyear: userCount, activeMonth: userCount },
-      localPosts: postCount,
+      localPosts: postCountTotal,
       localComments: 0
     },
     metadata: {

@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma'
-import { shouldNotify } from '@/services/preferenceService'
+import { shouldNotify, shouldPush, getUserPreferences } from '@/services/preferenceService'
+import { sendPushToUser } from '@/lib/push'
 
 type NotificationType = 'CONNECTION_REQUEST' | 'CONNECTION_ACCEPTED' | 'NEW_MESSAGE'
   | 'PROJECT_UPDATE' | 'EVENT_REMINDER' | 'REQUEST_FULFILLED' | 'NEW_FOLLOWER'
@@ -26,7 +27,7 @@ export async function createNotification(params: {
   const enabled = await shouldNotify(params.userId, params.type)
   if (!enabled) return null
 
-  return prisma.notification.create({
+  const notification = await prisma.notification.create({
     data: {
       type: params.type,
       userId: params.userId,
@@ -36,6 +37,29 @@ export async function createNotification(params: {
       relatedId: params.entityId ?? params.actorId ?? null,
     },
   })
+
+  // Best-effort Web Push fan-out — never block or fail notification creation.
+  try {
+    if (await shouldPush(params.userId)) {
+      const prefs = await getUserPreferences(params.userId)
+      const hidePreview = prefs.privacy?.hidePushPreview === true
+      void sendPushToUser(params.userId, hidePreview
+        ? {
+            title: 'XistrYmemZ',
+            body: 'You have a new notification.',
+            url: params.link || '/notifications',
+            tag: params.type,
+          }
+        : {
+            title: params.title ?? params.type,
+            body: params.message,
+            url: params.link || '/notifications',
+            tag: params.type,
+          }).catch(() => {})
+    }
+  } catch { /* push is progressive enhancement */ }
+
+  return notification
 }
 
 export async function findNotifications(userId: string, query: { page?: number; limit?: number; unreadOnly?: boolean }) {

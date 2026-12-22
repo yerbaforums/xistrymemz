@@ -3,6 +3,8 @@
   "name": "XistrYmemZ",
   "short_name": "XistrYmemZ",
   "description": "Collaborative planning platform. Create projects, connect with community, build businesses, and coordinate efforts globally.",
+  "lang": "en",
+  "dir": "ltr",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -10,6 +12,46 @@
   "theme_color": "#0d0d0d",
   "orientation": "portrait-primary",
   "categories": ["social", "productivity", "business"],
+  "shortcuts": [
+    {
+      "name": "Create",
+      "short_name": "Create",
+      "description": "Create a post, product, event, or project",
+      "url": "/?create=1",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Messages",
+      "short_name": "Messages",
+      "description": "Your conversations",
+      "url": "/messages",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Planner",
+      "short_name": "Planner",
+      "description": "Calendar, bookings, and appointments",
+      "url": "/dashboard/calendar",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Directory",
+      "short_name": "Directory",
+      "description": "Community directory and map",
+      "url": "/directory",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ],
+  "share_target": {
+    "action": "/share",
+    "method": "GET",
+    "enctype": "application/x-www-form-urlencoded",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  },
   "icons": [
     {
       "src": "/icons/icon-192.png",

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { signOut } from 'next-auth/react'
+import { signOutAndClear } from '@/lib/signOut'
 import type { Session } from 'next-auth'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -238,7 +238,7 @@ export default function MobileNav({ open, onClose, isAdmin, isAuthenticated, ses
       {/* Auth footer */}
       {isAuthenticated ? (
         <div className={styles.mobileSection}>
-          <button className={styles.mobileSignOut} onClick={() => { onClose(); signOut() }}>
+          <button className={styles.mobileSignOut} onClick={() => { onClose(); void signOutAndClear() }}>
             Sign Out
           </button>
         </div>

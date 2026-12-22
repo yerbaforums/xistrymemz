@@ -1,9 +1,11 @@
 'use client'
 
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import styles from './page.module.css'
 import Breadcrumbs from '@/components/Breadcrumbs'
 import { useUserPreferences } from '@/hooks/useUserPreferences'
+import { isPushSupported, subscribeToPush, unsubscribeFromPush } from '@/lib/pushClient'
 
 const NOTIFICATION_TYPES = [
   { id: 'messages', label: 'Messages', description: 'When someone sends you a message', icon: '💬' },
@@ -29,6 +31,36 @@ const PUSH_TYPES = [
 export default function NotificationsSettingsPage() {
   const router = useRouter()
   const { prefs, loaded, setPreference } = useUserPreferences()
+  const [pushBusy, setPushBusy] = useState(false)
+  const [pushError, setPushError] = useState<string | null>(null)
+
+  const pushEnabled = prefs?.delivery?.push === true
+
+  const handlePushToggle = async () => {
+    setPushError(null)
+    if (!pushEnabled) {
+      if (!isPushSupported()) {
+        setPushError('Push notifications are not supported on this device/browser.')
+        return
+      }
+      setPushBusy(true)
+      try {
+        await subscribeToPush()
+        setPreference({ delivery: { push: true } })
+      } catch (e) {
+        setPushError(e instanceof Error ? e.message : 'Could not enable push notifications.')
+      } finally {
+        setPushBusy(false)
+      }
+    } else {
+      setPushBusy(true)
+      try {
+        await unsubscribeFromPush()
+      } catch { /* pref still flips off below */ }
+      setPreference({ delivery: { push: false } })
+      setPushBusy(false)
+    }
+  }
 
   if (loaded && !prefs) {
     router.push('/auth/login')
@@ -85,22 +117,63 @@ export default function NotificationsSettingsPage() {
                   <p>{pt.description}</p>
                 </div>
               </div>
-              <button
-                className={`${styles.toggle} ${prefs?.delivery?.[pt.id] !== false ? styles.toggleOn : ''}`}
-                onClick={() =>
-                  setPreference({
-                    delivery: { [pt.id]: prefs?.delivery?.[pt.id] === false },
-                  })
-                }
-                role="switch"
-                aria-checked={prefs?.delivery?.[pt.id] !== false}
-                aria-label={`${pt.label} delivery`}
-              >
-                <span className={styles.toggleKnob} />
-              </button>
+              {pt.id === 'push' ? (
+                <button
+                  className={`${styles.toggle} ${pushEnabled ? styles.toggleOn : ''}`}
+                  onClick={handlePushToggle}
+                  disabled={pushBusy}
+                  role="switch"
+                  aria-checked={pushEnabled}
+                  aria-label={`${pt.label} delivery`}
+                >
+                  <span className={styles.toggleKnob} />
+                </button>
+              ) : (
+                <button
+                  className={`${styles.toggle} ${prefs?.delivery?.[pt.id] !== false ? styles.toggleOn : ''}`}
+                  onClick={() =>
+                    setPreference({
+                      delivery: { [pt.id]: prefs?.delivery?.[pt.id] === false },
+                    })
+                  }
+                  role="switch"
+                  aria-checked={prefs?.delivery?.[pt.id] !== false}
+                  aria-label={`${pt.label} delivery`}
+                >
+                  <span className={styles.toggleKnob} />
+                </button>
+              )}
             </label>
           ))}
         </div>
+        <div className={styles.list} style={{ marginTop: '1rem' }}>
+          <label className={styles.row}>
+            <div className={styles.rowInfo}>
+              <span className={styles.rowIcon}>🔒</span>
+              <div>
+                <strong>Hide push preview</strong>
+                <p>Show only “You have a new notification” on the lock screen</p>
+              </div>
+            </div>
+            <button
+              className={`${styles.toggle} ${prefs?.privacy?.hidePushPreview === true ? styles.toggleOn : ''}`}
+              onClick={() =>
+                setPreference({
+                  privacy: { hidePushPreview: !(prefs?.privacy?.hidePushPreview === true) },
+                })
+              }
+              role="switch"
+              aria-checked={prefs?.privacy?.hidePushPreview === true}
+              aria-label="Hide push preview"
+            >
+              <span className={styles.toggleKnob} />
+            </button>
+          </label>
+        </div>
+        {pushError && <p role="alert" style={{ marginTop: '0.75rem' }}>{pushError}</p>}
+        <p style={{ marginTop: '0.75rem', opacity: 0.8 }}>
+          Push is self-hosted (Web Push/VAPID) — no third-party push service. On iPhone, install the app to Home Screen first, then enable Push here.
+        </p>
       </section>
     </div>
   )

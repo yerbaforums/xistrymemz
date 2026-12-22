@@ -10,6 +10,7 @@ import bcrypt from 'bcryptjs'
 import { randomBytes } from 'crypto'
 import { sendVerificationEmail } from './email'
 import { findFounderUser } from './founder'
+import { findUserByEmail, normalizeEmail } from './emailLookup'
 
 if (!process.env.NEXTAUTH_SECRET) {
   throw new Error('NEXTAUTH_SECRET environment variable is not set')
@@ -62,9 +63,7 @@ export const authOptions: NextAuthOptions = {
           return null
         }
 
-        const user = await prisma.user.findUnique({
-          where: { email: credentials.email }
-        })
+        const user = await findUserByEmail(credentials.email)
 
         if (!user) {
           return null
@@ -121,9 +120,7 @@ export const authOptions: NextAuthOptions = {
 
       // OAuth sign-in: find or create user by email
       if (account && user.email) {
-        const existingUser = await prisma.user.findUnique({
-          where: { email: user.email }
-        })
+        const existingUser = await findUserByEmail(user.email)
 
         if (existingUser) {
           if (existingUser.password) {
@@ -168,7 +165,7 @@ export const authOptions: NextAuthOptions = {
 
         const newUser = await prisma.user.create({
           data: {
-            email: user.email,
+            email: normalizeEmail(user.email),
             name: name as string,
             username,
             password: '', // OAuth users have no password
@@ -211,9 +208,9 @@ export const authOptions: NextAuthOptions = {
 
         // Subscribe to newsletter
         await prisma.emailSubscriber.upsert({
-          where: { email: user.email },
+          where: { email: normalizeEmail(user.email) },
           update: {},
-          create: { email: user.email, name: name as string, source: 'oauth_registration' }
+          create: { email: normalizeEmail(user.email), name: name as string, source: 'oauth_registration' }
         }).catch((err: Error) => console.error('Failed to subscribe OAuth user:', err))
 
         return true

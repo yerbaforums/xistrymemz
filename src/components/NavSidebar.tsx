@@ -1,6 +1,7 @@
 'use client'
 
-import { useSession, signOut } from 'next-auth/react'
+import { useSession } from 'next-auth/react'
+import { signOutAndClear } from '@/lib/signOut'
 import { usePathname } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -163,7 +164,7 @@ export default function NavSidebar() {
               <div className={styles.profileDropdown}>
                 <Link href={profileHref} className={styles.profileDropdownLink} onClick={() => setProfileOpen(false)}>My Profile</Link>
                 <Link href="/profile/settings" className={styles.profileDropdownLink} onClick={() => setProfileOpen(false)}>Settings</Link>
-                <button className={styles.profileDropdownLink} onClick={() => { setProfileOpen(false); signOut({ callbackUrl: '/' }) }}>Sign Out</button>
+                <button className={styles.profileDropdownLink} onClick={() => { setProfileOpen(false); void signOutAndClear({ callbackUrl: '/' }) }}>Sign Out</button>
               </div>
             )}
           </div>

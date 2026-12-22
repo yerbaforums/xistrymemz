@@ -152,6 +152,14 @@ export default function AccountSettingsPage() {
       </section>
 
       <section className={styles.section}>
+        <h2>Your Data</h2>
+        <p>Download a portable JSON export of your profile, posts, listings, events, notifications, and saved items. No passwords or private keys are included.</p>
+        <a href="/api/user/export" download className={styles.saveBtn} style={{ display: 'inline-block', marginTop: '0.75rem', textDecoration: 'none' }}>
+          Download my data (JSON)
+        </a>
+      </section>
+
+      <section className={styles.section}>
         <h2>Account Info</h2>
         <div className={styles.infoGrid}>
           <div className={styles.infoItem}>

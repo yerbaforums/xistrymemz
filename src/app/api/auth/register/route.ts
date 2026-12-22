@@ -6,6 +6,7 @@ import { registerSchema, validateInput } from '@/lib/validation'
 import { generateActorKeys, getBaseUrl } from '@/lib/federation'
 import { findFounderUser } from '@/lib/founder'
 import { sendWelcomeEmail, sendVerificationEmail } from '@/lib/email'
+import { findUserByEmail, normalizeEmail } from '@/lib/emailLookup'
 
 export const dynamic = 'force-dynamic'
 
@@ -21,7 +22,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const { email, password, name, username, inviteCode } = body
+    const { password, name, username, inviteCode } = body
+    const email = typeof body.email === 'string' ? normalizeEmail(body.email) : body.email
 
     const validation = validateInput(registerSchema, { name, email, password, username, inviteCode })
     if (!validation.success) {
@@ -82,9 +84,7 @@ export async function POST(request: Request) {
       }
     }
 
-    const existingUser = await prisma.user.findUnique({
-      where: { email }
-    })
+    const existingUser = await findUserByEmail(email)
 
     if (existingUser) {
       return NextResponse.json(

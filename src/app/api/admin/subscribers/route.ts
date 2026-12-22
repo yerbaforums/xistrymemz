@@ -2,6 +2,7 @@ import { apiSuccess, apiError } from '@/lib/api-helpers'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { normalizeEmail } from '@/lib/emailLookup'
 
 export async function GET(request: Request) {
   const session = await getServerSession(authOptions)
@@ -50,7 +51,9 @@ export async function POST(request: Request) {
     return apiError("Unauthorized", 403)
   }
 
-  const { email, name } = await request.json()
+  const body = await request.json().catch(() => ({}))
+  const name = body.name as string | undefined
+  const email = typeof body.email === 'string' ? normalizeEmail(body.email) : body.email
 
   if (!email) {
     return apiError("Email is required", 400)

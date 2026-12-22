@@ -5,6 +5,8 @@ import { deliverToInbox } from '@/lib/federation'
 function authorized(request: Request): boolean {
   const required = process.env.CRON_SECRET
   if (!required) return true
+  const auth = request.headers.get('authorization') || ''
+  if (auth === `Bearer ${required}`) return true
   const url = new URL(request.url)
   return url.searchParams.get('secret') === required
 }
@@ -95,10 +97,11 @@ export async function GET(request: Request) {
       if (!ok) allOk = false
     }
 
+    const exhausted = activity.retryCount + 1 >= 3
     await prisma.outboxActivity.update({
       where: { id: activity.id },
       data: {
-        status: allOk ? 'DELIVERED' : 'FAILED',
+        status: allOk ? 'DELIVERED' : exhausted ? 'FAILED' : 'PENDING',
         deliveredAt: allOk ? new Date() : null,
         retryCount: { increment: 1 },
         lastError: allOk ? null : 'Delivery failed'

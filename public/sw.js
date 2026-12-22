@@ -1,5 +1,5 @@
-/* XistrYmemZ Service Worker — network-first data, cache-first static, offline shell. */
-const CACHE_VERSION = 'xistry-v3';
+/* XistrYmemZ Service Worker — network-first data, cache-first static, offline shell, Web Push, background sync. */
+const CACHE_VERSION = 'xistry-v5';
 const STATIC_CACHE = CACHE_VERSION + '-static';
 const PAGE_CACHE = CACHE_VERSION + '-pages';
 const IMAGE_CACHE = CACHE_VERSION + '-images';
@@ -79,6 +79,88 @@ async function staleWhileRevalidate(req, cacheName) {
   return cached || network;
 }
 
+// Web Push: payload is JSON {title, body, url, tag} sent by src/lib/push.ts.
+self.addEventListener('push', (event) => {
+  let payload = { title: 'XistrYmemZ', body: 'You have a new notification.', url: '/notifications', tag: 'general' };
+  try {
+    if (event.data) payload = { ...payload, ...event.data.json() };
+  } catch {}
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      tag: payload.tag,
+      data: { url: payload.url || '/notifications' },
+    }),
+  );
+});
+
+// Only ever navigate to same-origin paths from a notification payload —
+// never trust an absolute/external URL embedded in push data.
+function safeSameOriginPath(raw) {
+  try {
+    const url = new URL(raw || '/notifications', self.location.origin);
+    if (url.origin !== self.location.origin) return '/notifications';
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return '/notifications';
+  }
+}
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = safeSameOriginPath(event.notification.data && event.notification.data.url);
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ('focus' in client) {
+          client.navigate(target).catch(() => {});
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(target);
+    }),
+  );
+});
+
+// Background sync: wake open clients to flush the IndexedDB offline queue
+// (see src/lib/offlineQueue.ts). The worker cannot run page code, so it
+// broadcasts and the client replays queued requests.
+self.addEventListener('sync', (event) => {
+  if (event.tag !== 'xistry-offline-queue') return;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      clients.forEach((client) => client.postMessage({ type: 'FLUSH_OFFLINE_QUEUE' }));
+    }),
+  );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
+const LOCALES = ['en', 'es', 'fr', 'pt', 'it', 'ru', 'ar', 'de', 'hi', 'ja', 'zh', 'ko', 'nl', 'pl', 'sv', 'tr'];
+const PROTECTED_PREFIXES = [
+  '/dashboard', '/onboarding', '/settings', '/profile/edit', '/profile/settings',
+  '/orders', '/checkout', '/connections', '/courier', '/products/new', '/groups/new',
+  '/events/new', '/projects/new', '/requests/new', '/shop/setup', '/school/setup',
+  '/notifications', '/admin',
+];
+const PROTECTED_EXACT = ['/profile', '/community'];
+
+function isProtectedNavigation(pathname) {
+  let path = pathname;
+  for (const loc of LOCALES) {
+    if (path === '/' + loc || path.startsWith('/' + loc + '/')) {
+      path = path.slice(loc.length + 1) || '/';
+      break;
+    }
+  }
+  if (PROTECTED_EXACT.includes(path)) return true;
+  return PROTECTED_PREFIXES.some((p) => path === p || path.startsWith(p + '/'));
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
@@ -107,8 +189,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigations: network-first with the home page as offline shell.
+  // Navigations: network-first with the home page as offline shell — but
+  // ONLY for public pages. Authenticated HTML (dashboard, messages,
+  // settings, orders…) must never be written to Cache Storage: on a shared
+  // or lost device the next person could read it offline. Protected
+  // navigations fall through to the network uncached (mirrors the
+  // PROTECTED lists in src/middleware.ts, locale prefixes stripped).
   if (request.mode === 'navigate' || request.headers.get('accept')?.includes('text/html')) {
+    if (isProtectedNavigation(url.pathname)) return;
     event.respondWith(networkFirst(request, '/'));
   }
 });

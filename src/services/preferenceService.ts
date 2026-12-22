@@ -9,7 +9,7 @@ interface UserPreferences {
   tools?: Record<string, boolean>
   notifications?: Record<string, boolean>
   delivery?: Record<string, boolean>
-  privacy?: { passportVisibility?: 'public' | 'hidden'; showExactCoords?: boolean }
+  privacy?: { passportVisibility?: 'public' | 'hidden'; showExactCoords?: boolean; hidePushPreview?: boolean }
   /** Profile display options. */
   display?: { showPastEvents?: boolean }
   dashboard?: { preset?: string; density?: 'comfortable' | 'compact'; modules?: Record<string, { visible?: boolean; order?: number }> }
@@ -127,6 +127,13 @@ export async function shouldNotify(userId: string, notifType: string): Promise<b
  * Gated by BOTH the global Email delivery toggle (Settings → Notifications →
  * Delivery Methods → Email) and the per-category toggle (e.g. Appointments).
  */
+export async function shouldPush(userId: string): Promise<boolean> {
+  const prefs = await getUserPreferences(userId)
+  // Push is opt-in (default off in PREF_DEFAULTS): only send when the user
+  // explicitly enabled the Push delivery toggle in Settings.
+  return prefs.delivery?.push === true
+}
+
 export async function shouldEmail(userId: string, notifType: string): Promise<boolean> {
   const prefs = await getUserPreferences(userId)
   if (prefs.delivery && prefs.delivery.email === false) return false

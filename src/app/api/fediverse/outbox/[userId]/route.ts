@@ -1,23 +1,25 @@
 import { apiError, NextResponse } from '@/lib/api-helpers'
 import { prisma } from '@/lib/prisma'
-import { getBaseUrl, escapeHtml } from '@/lib/federation'
+import { getBaseUrl, escapeHtml, actorUrl } from '@/lib/federation'
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ userId: string }> }
 ) {
-  const { userId } = await params
+  const { userId: param } = await params
   const { searchParams } = new URL(request.url)
   const page = Math.max(1, parseInt(searchParams.get('page') || '1'))
   const limit = 20
 
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
+  const user = await prisma.user.findFirst({
+    where: { OR: [{ id: param }, { username: param }] },
     select: { id: true, username: true, name: true, federatedUrl: true }
   })
   if (!user) {
     return apiError("User not found", 404)
   }
+  const userId = user.id
+  const actor = user.federatedUrl || actorUrl(user.username || user.id)
 
   const posts = await prisma.forumPost.findMany({
     where: { authorId: userId },
@@ -37,19 +39,20 @@ export async function GET(
   const items = posts.map(post => ({
     id: `${baseUrl}/api/fediverse/activity/${post.id}`,
     type: 'Create' as const,
-    actor: user.federatedUrl,
+    actor,
     published: post.createdAt.toISOString(),
     object: {
       id: `${baseUrl}/api/fediverse/note/${post.id}`,
       type: 'Note' as const,
-      attributedTo: user.federatedUrl,
+      attributedTo: actor,
+      url: `${baseUrl}/community/forum/${post.id}`,
       content: `<p>${escapeHtml(post.content)}</p>`,
       published: post.createdAt.toISOString(),
       tag: post.category ? [{ type: 'Hashtag' as const, name: `#${post.category.name}` }] : [],
       to: ['https://www.w3.org/ns/activitystreams#Public']
     },
     to: ['https://www.w3.org/ns/activitystreams#Public'],
-    cc: [`${user.federatedUrl}/followers`]
+    cc: [`${actor}/followers`]
   }))
 
   const outboxUrl = `${baseUrl}/api/fediverse/outbox/${userId}`

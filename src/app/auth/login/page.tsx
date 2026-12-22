@@ -100,6 +100,11 @@ function LoginForm() {
             <input
               id="email"
               type="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              autoComplete="email"
+              inputMode="email"
+              spellCheck={false}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"

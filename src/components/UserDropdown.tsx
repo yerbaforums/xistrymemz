@@ -1,6 +1,6 @@
 'use client'
 
-import { signOut } from 'next-auth/react'
+import { signOutAndClear } from '@/lib/signOut'
 import Link from 'next/link'
 import IpfsImage from '@/components/IpfsImage'
 import { useRouter } from 'next/navigation'
@@ -111,7 +111,7 @@ export default function UserDropdown({ session, open, onClose }: UserDropdownPro
           </>
         )}
       </div>
-      <button onClick={() => signOut()} className={styles.signOutBtn} role="menuitem">Sign Out</button>
+      <button onClick={() => void signOutAndClear()} className={styles.signOutBtn} role="menuitem">Sign Out</button>
     </div>
   )
 }

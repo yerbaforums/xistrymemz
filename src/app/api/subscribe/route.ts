@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from '@/lib/api-helpers'
 import { prisma } from '@/lib/prisma'
+import { normalizeEmail } from '@/lib/emailLookup'
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
-    const { email, name, source } = body
+    const { name, source } = body
+    const email = typeof body.email === 'string' ? normalizeEmail(body.email) : body.email
 
     if (!email || typeof email !== 'string') {
       return NextResponse.json(
@@ -67,7 +69,8 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
-    const email = searchParams.get('email')
+    const rawEmail = searchParams.get('email')
+    const email = rawEmail ? normalizeEmail(rawEmail) : rawEmail
 
     if (!email) {
       return NextResponse.json(

@@ -2,6 +2,7 @@ import { apiSuccess, apiError } from '@/lib/api-helpers'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { findUserByEmail } from '@/lib/emailLookup'
 
 export async function POST(
   request: Request,
@@ -29,9 +30,7 @@ export async function POST(
     return apiError("Only the project owner can add editors", 403)
   }
 
-  const user = await prisma.user.findUnique({
-    where: { email }
-  })
+  const user = email ? await findUserByEmail(email) : null
 
   if (!user) {
     return apiError("User not found", 404)

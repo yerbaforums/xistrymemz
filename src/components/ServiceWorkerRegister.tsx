@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
+import { flushOfflineQueue } from '@/lib/offlineQueue'
 
 /**
  * Registers the PWA service worker. Deliberately lightweight: registration is
@@ -26,6 +27,19 @@ export default function ServiceWorkerRegister() {
       register()
     } else {
       window.addEventListener('load', register, { once: true })
+    }
+
+    // Replay the offline outbox when connectivity returns or the service
+    // worker's background-sync fires.
+    const onOnline = () => { void flushOfflineQueue().catch(() => {}) }
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'FLUSH_OFFLINE_QUEUE') onOnline()
+    }
+    window.addEventListener('online', onOnline)
+    navigator.serviceWorker.addEventListener('message', onMessage)
+    return () => {
+      window.removeEventListener('online', onOnline)
+      navigator.serviceWorker.removeEventListener('message', onMessage)
     }
   }, [])
 

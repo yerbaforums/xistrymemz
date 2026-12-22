@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { randomBytes } from 'crypto'
 import { forgotPasswordSchema } from '@/lib/validation'
 import { sendPasswordResetEmail } from '@/lib/email'
+import { findUserByEmail } from '@/lib/emailLookup'
 
 export const dynamic = 'force-dynamic'
 
@@ -43,7 +44,7 @@ export async function POST(request: NextRequest) {
       return apiError("Too many requests. Please try again later.", 429)
     }
 
-    const user = await prisma.user.findUnique({ where: { email } })
+    const user = await findUserByEmail(email)
 
     if (!user) {
       return NextResponse.json({ success: true, message: 'If an account exists, a reset link has been sent' })

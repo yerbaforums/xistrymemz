@@ -1,70 +1,96 @@
-import { apiSuccess } from '@/lib/api-helpers'
+import { apiSuccess, NextResponse } from '@/lib/api-helpers'
 import { prisma } from '@/lib/prisma'
+import { actorUrl, deliverToInbox, fetchActorDocument, verifyHttpSignature } from '@/lib/federation'
 import crypto from 'crypto'
 
-async function fetchActor(url: string): Promise<Record<string, unknown> | null> {
-  try {
-    const res = await fetch(url, { headers: { Accept: 'application/activity+json' }, signal: AbortSignal.timeout(10000) })
-    if (!res.ok) return null
-    return res.json()
-  } catch { return null }
+function handleFromDomain(actorUrlStr: string): string {
+  try { return new URL(actorUrlStr).hostname } catch { return 'unknown' }
 }
 
-function handleFromDomain(actorUrl: string): string {
-  try { return new URL(actorUrl).hostname } catch { return 'unknown' }
+function idFromUrl(url: string): string {
+  return url.replace(/\/+$/, '').split('/').pop() || url
 }
 
-async function handleFollow(actorUrl: string, objectId: string) {
-  const followedUser = await prisma.user.findFirst({ where: { federatedUrl: objectId } })
-  if (!followedUser) return
+async function resolvePublicKeyPem(actorUrlStr: string): Promise<string | null> {
+  const local = await prisma.user.findFirst({
+    where: { federatedUrl: actorUrlStr },
+    select: { publicKey: true },
+  })
+  if (local?.publicKey) return local.publicKey
 
-  // Check if this is a known local user following
-  const sender = await prisma.user.findFirst({ where: { federatedUrl: actorUrl } })
-  if (sender) {
+  const identity = await prisma.federatedIdentity.findUnique({
+    where: { actorUrl: actorUrlStr },
+    select: { publicKeyPem: true },
+  })
+  if (identity?.publicKeyPem) return identity.publicKeyPem
+
+  const actorDoc = await fetchActorDocument(actorUrlStr)
+  if (!actorDoc || actorDoc.id !== actorUrlStr) return null
+  const pubKey = (actorDoc.publicKey as Record<string, unknown> | undefined)?.publicKeyPem
+  return typeof pubKey === 'string' && pubKey ? pubKey : null
+}
+
+interface FollowResult {
+  remoteInboxUrl: string | null
+  followedUser: { id: string; username: string | null; federatedUrl: string | null; privateKey: string | null }
+}
+
+async function handleFollow(actorUrlStr: string, objectId: string): Promise<FollowResult | null> {
+  const followedUser = await prisma.user.findFirst({
+    where: { federatedUrl: objectId },
+    select: { id: true, username: true, federatedUrl: true, privateKey: true },
+  })
+  if (!followedUser) return null
+
+  // Known local user following (e.g. same-instance delivery) — no remote Accept needed.
+  const sender = await prisma.user.findFirst({
+    where: { federatedUrl: actorUrlStr },
+    select: { id: true, inboxUrl: true },
+  })
+  if (sender && sender.inboxUrl?.includes(new URL(actorUrlStr).host)) {
     const existing = await prisma.follow.findUnique({
-      where: { followerId_followedId: { followerId: sender.id, followedId: followedUser.id } }
+      where: { followerId_followedId: { followerId: sender.id, followedId: followedUser.id } },
     })
     if (!existing) {
       await prisma.follow.create({
         data: {
           followerId: sender.id, followedId: followedUser.id,
-          remoteActorUrl: actorUrl,
-          remoteInboxUrl: `${new URL(actorUrl).origin}/inbox`,
+          remoteActorUrl: actorUrlStr,
+          remoteInboxUrl: sender.inboxUrl,
           status: 'ACCEPTED',
-        }
+        },
       })
       await prisma.user.update({ where: { id: sender.id }, data: { followingCount: { increment: 1 } } })
       await prisma.user.update({ where: { id: followedUser.id }, data: { followersCount: { increment: 1 } } })
     }
-    return
+    return { remoteInboxUrl: null, followedUser }
   }
 
-  // Check if we already have a FederatedIdentity for this actor
-  let identity = await prisma.federatedIdentity.findUnique({ where: { actorUrl } })
+  let identity = await prisma.federatedIdentity.findUnique({ where: { actorUrl: actorUrlStr } })
+  let remoteInboxUrl: string | null = identity?.inboxUrl || null
   if (!identity) {
-    // Fetch the remote actor's profile
-    const actor = await fetchActor(actorUrl)
-    if (!actor) return
+    const actor = await fetchActorDocument(actorUrlStr)
+    if (!actor) return null
 
     const preferredUsername = (actor.preferredUsername as string) || ''
-    const domain = handleFromDomain(actorUrl)
+    const domain = handleFromDomain(actorUrlStr)
     const handle = `@${preferredUsername}@${domain}`
     const name = (actor.name as string) || preferredUsername
     const inboxUrl = (actor.inbox as string) || ''
     const sharedInbox = (actor.sharedInbox as string) || null
     const pubKey = (actor.publicKey as Record<string, unknown>)?.publicKeyPem as string || null
+    remoteInboxUrl = inboxUrl || null
 
-    // Try to find remote user by handle, or create a lightweight account
     const domainSlug = domain.replace(/[^a-z0-9]/g, '-').slice(0, 20)
     const username = `${preferredUsername.toLowerCase()}_${domainSlug}`.replace(/[^a-z0-9_]/g, '')
 
     const newUser = await prisma.user.upsert({
-      where: { federatedUrl: actorUrl },
+      where: { federatedUrl: actorUrlStr },
       update: {},
       create: {
         name,
         username,
-        federatedUrl: actorUrl,
+        federatedUrl: actorUrlStr,
         inboxUrl,
         publicKey: pubKey,
         password: '', // remote users have no password
@@ -76,7 +102,7 @@ async function handleFollow(actorUrl: string, objectId: string) {
       data: {
         userId: newUser.id,
         handle,
-        actorUrl,
+        actorUrl: actorUrlStr,
         inboxUrl,
         sharedInboxUrl: sharedInbox,
         publicKeyPem: pubKey,
@@ -86,87 +112,131 @@ async function handleFollow(actorUrl: string, objectId: string) {
     })
   }
 
-  // Create the follow relationship
-  const existingFollow = await prisma.follow.findUnique({
-    where: { followerId_followedId: { followerId: identity.userId!, followedId: followedUser.id } }
-  })
+  const existingFollow = identity.userId ? await prisma.follow.findUnique({
+    where: { followerId_followedId: { followerId: identity.userId, followedId: followedUser.id } },
+  }) : null
   if (!existingFollow && identity.userId) {
     await prisma.follow.create({
       data: {
         followerId: identity.userId,
         followedId: followedUser.id,
-        remoteActorUrl: actorUrl,
-        remoteInboxUrl: `${new URL(actorUrl).origin}/inbox`,
+        remoteActorUrl: actorUrlStr,
+        remoteInboxUrl,
         status: 'ACCEPTED',
-      }
+      },
     })
     await prisma.user.update({ where: { id: identity.userId }, data: { followingCount: { increment: 1 } } })
     await prisma.user.update({ where: { id: followedUser.id }, data: { followersCount: { increment: 1 } } })
   }
+  return { remoteInboxUrl, followedUser }
 }
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json()
-    const activityId = body.id || `urn:uuid:${crypto.randomUUID()}`
-    const type = body.type
-    const actor = body.actor
+    const rawBody = await request.text()
+    let body: Record<string, unknown>
+    try {
+      body = JSON.parse(rawBody) as Record<string, unknown>
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
+    }
+    const activityId = (body.id as string) || `urn:uuid:${crypto.randomUUID()}`
+    const type = body.type as string
+    const actor = body.actor as string
     const object = body.object
+
+    // Authenticate the signer before trusting any of it. The signature's
+    // keyId owner must be the claimed actor.
+    if (!actor) return NextResponse.json({ error: 'Missing actor' }, { status: 400 })
+    const verified = await verifyHttpSignature(request, rawBody, resolvePublicKeyPem, actor)
+    if (!verified.ok) {
+      console.warn(`[fediverse-inbox] rejected ${type} from ${actor}: ${verified.reason}`)
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
 
     const existing = await prisma.inboxActivity.findUnique({ where: { activityId } })
     if (existing) return apiSuccess({ status: 'duplicate' })
 
+    const objectId = typeof object === 'string' ? object : (object as Record<string, unknown> | undefined)?.id as string | undefined
     await prisma.inboxActivity.create({
-      data: { activityId, type, actor: actor || '', objectId: typeof object === 'string' ? object : object?.id, raw: JSON.stringify(body) },
+      data: { activityId, type, actor: actor || '', objectId, raw: rawBody },
     })
 
-    const objectId = typeof object === 'string' ? object : object?.id
-
     switch (type) {
-      case 'Follow':
-        if (objectId) await handleFollow(actor, objectId)
+      case 'Follow': {
+        if (!objectId) break
+        const result = await handleFollow(actor, objectId)
+        if (result?.remoteInboxUrl && result.followedUser.privateKey) {
+          const followedActor = result.followedUser.federatedUrl
+            || (result.followedUser.username ? actorUrl(result.followedUser.username) : null)
+          if (followedActor) {
+            await deliverToInbox(
+              result.remoteInboxUrl,
+              {
+                '@context': 'https://www.w3.org/ns/activitystreams',
+                id: `${followedActor}/accepts/${activityId}`,
+                type: 'Accept',
+                actor: followedActor,
+                object: body,
+              },
+              result.followedUser.privateKey,
+              `${followedActor}#main-key`,
+            )
+          }
+        }
         break
+      }
 
       case 'Like': {
-        // Remote user liked a local post
         if (!objectId) break
-        const likedPost = await prisma.forumPost.findFirst({ where: { OR: [{ id: objectId }, { federatedUrl: objectId }] } })
-        if (likedPost) await prisma.forumPost.update({ where: { id: likedPost.id }, data: { likes: { increment: 1 } } })
+        const shortId = idFromUrl(objectId)
+        const likedPost = await prisma.forumPost.findFirst({ where: { OR: [{ id: objectId }, { federatedUrl: objectId }, { id: shortId }] } })
+        if (likedPost) {
+          await prisma.forumPost.update({ where: { id: likedPost.id }, data: { likes: { increment: 1 } } })
+        } else {
+          const liked = await prisma.post.findFirst({ where: { id: shortId } })
+          if (liked) await prisma.post.update({ where: { id: liked.id }, data: { likes: { increment: 1 } } })
+        }
         break
       }
 
       case 'Announce':
       case 'Create': {
-        // Remote user boosted/shared a local post
         if (!objectId) break
-        const announcedPost = await prisma.forumPost.findFirst({ where: { OR: [{ id: objectId }, { federatedUrl: objectId }] } })
+        const shortId = idFromUrl(objectId)
+        const announcedPost = await prisma.forumPost.findFirst({ where: { OR: [{ id: objectId }, { federatedUrl: objectId }, { id: shortId }] } })
         if (announcedPost) await prisma.forumPost.update({ where: { id: announcedPost.id }, data: { reposts: { increment: 1 } } })
         break
       }
 
       case 'Undo': {
-        // Undo Follow, Like, etc.
-        const undoType = body.object?.type
-        const undoObject = body.object?.object
+        const undoType = (body.object as Record<string, unknown> | undefined)?.type as string | undefined
+        const undoObject = (body.object as Record<string, unknown> | undefined)?.object as string | undefined
         if (undoType === 'Follow' && undoObject) {
           const unfollowedUser = await prisma.user.findFirst({ where: { federatedUrl: undoObject } })
           const unfollower = await prisma.user.findFirst({ where: { federatedUrl: actor } })
           if (unfollowedUser && unfollower) {
-            await prisma.follow.deleteMany({
+            const deleted = await prisma.follow.deleteMany({
               where: { followerId: unfollower.id, followedId: unfollowedUser.id },
             })
-            await prisma.user.update({ where: { id: unfollower.id }, data: { followingCount: { decrement: 1 } } })
-            await prisma.user.update({ where: { id: unfollowedUser.id }, data: { followersCount: { decrement: 1 } } })
+            if (deleted.count > 0) {
+              await prisma.user.update({ where: { id: unfollower.id }, data: { followingCount: { decrement: 1 } } })
+              await prisma.user.update({ where: { id: unfollowedUser.id }, data: { followersCount: { decrement: 1 } } })
+            }
           }
         } else if (undoType === 'Like' && undoObject) {
-          const unlikedPost = await prisma.forumPost.findFirst({ where: { OR: [{ id: undoObject }, { federatedUrl: undoObject }] } })
+          const shortId = idFromUrl(undoObject)
+          const unlikedPost = await prisma.forumPost.findFirst({ where: { OR: [{ id: undoObject }, { federatedUrl: undoObject }, { id: shortId }] } })
           if (unlikedPost) await prisma.forumPost.update({ where: { id: unlikedPost.id }, data: { likes: { decrement: 1 } } })
+          else {
+            const unliked = await prisma.post.findFirst({ where: { id: shortId } })
+            if (unliked) await prisma.post.update({ where: { id: unliked.id }, data: { likes: { decrement: 1 } } })
+          }
         }
         break
       }
 
       case 'Delete': {
-        // Remote user deleted their account — clean up
         const identity = await prisma.federatedIdentity.findUnique({ where: { actorUrl: actor } })
         if (identity?.userId) {
           await prisma.follow.deleteMany({ where: { followerId: identity.userId } })
@@ -180,6 +250,6 @@ export async function POST(request: Request) {
     return apiSuccess({ status: 'ok' })
   } catch (error) {
     console.error('Inbox error:', error)
-    return apiSuccess({ status: 'error' })
+    return NextResponse.json({ error: 'Internal error' }, { status: 500 })
   }
 }

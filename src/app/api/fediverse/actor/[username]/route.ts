@@ -6,14 +6,19 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ username: string }> }
 ) {
-  const { username } = await params
-  const user = await prisma.user.findUnique({ where: { username } })
+  const { username: param } = await params
+  // Registration sets federatedUrl from username, falling back to the user id
+  // for username-less accounts — accept either so both resolve.
+  const user = await prisma.user.findFirst({
+    where: { OR: [{ username: param }, { id: param }] },
+  })
   if (!user) {
     return apiError("Not found", 404)
   }
+  const username = user.username || user.id
 
   const baseUrl = getBaseUrl()
-  const actorUrl = `${baseUrl}/api/fediverse/actor/${username}`
+  const actorUrl = user.federatedUrl || `${baseUrl}/api/fediverse/actor/${username}`
 
   const actor: Record<string, unknown> = {
     '@context': [
@@ -32,12 +37,18 @@ export async function GET(
     followers: `${actorUrl}/followers`,
     following: `${actorUrl}/following`,
     manuallyApprovesFollowers: false,
-    publicKey: {
+    published: user.createdAt.toISOString()
+  }
+
+  if (user.publicKey) {
+    actor.publicKey = {
       id: `${actorUrl}#main-key`,
       owner: actorUrl,
-      publicKeyPem: user.publicKey || ''
-    },
-    published: user.createdAt.toISOString()
+      publicKeyPem: user.publicKey,
+    }
+  }
+  if (user.coverImage) {
+    actor.image = { type: 'Image', url: user.coverImage }
   }
 
   if (user.image) {

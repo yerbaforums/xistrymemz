@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { usePathname } from 'next/navigation'
@@ -23,6 +24,23 @@ export default function BottomNav() {
   const quickCreate = useQuickCreate()
   const { isToolVisible } = useUserPreferences()
   const isAuthenticated = status === 'authenticated'
+  const [unreadCount, setUnreadCount] = useState(0)
+
+  useEffect(() => {
+    if (!isAuthenticated) return
+    let cancelled = false
+    const load = async () => {
+      try {
+        const res = await fetch('/api/notifications/unread')
+        if (!res.ok) return
+        const json = (await res.json()) as { data?: { unreadCount?: number } }
+        if (!cancelled && typeof json.data?.unreadCount === 'number') setUnreadCount(json.data.unreadCount)
+      } catch { /* badge is progressive enhancement */ }
+    }
+    void load()
+    const timer = setInterval(load, 60000)
+    return () => { cancelled = true; clearInterval(timer) }
+  }, [isAuthenticated, pathname])
 
   if (pathname?.startsWith('/auth')) return null
 
@@ -87,6 +105,11 @@ export default function BottomNav() {
             aria-label={item.label}
           >
             <span className={styles.navIcon}>{item.icon}</span>
+            {item.label === 'Profile' && unreadCount > 0 && (
+              <span className={styles.badge} aria-label={`${unreadCount} unread notifications`}>
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
+            )}
             <span className={styles.navLabel}>{item.label}</span>
           </Link>
         )
