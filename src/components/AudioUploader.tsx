@@ -2,7 +2,7 @@
 
 import { useState, useRef } from 'react'
 import { useToast } from '@/context/ToastContext'
-import { probeMediaDuration, formatDuration, compressAudio, MAX_AUDIO_SIZE_MB } from '@/lib/media'
+import { probeMediaDuration, formatDuration, compressAudio, uploadMediaFiles, MAX_AUDIO_SIZE_MB } from '@/lib/media'
 import { normalizeAudioUrl, EPISODE_AUDIO_KINDS, AUDIO_LINK_HINT } from '@/lib/media-links'
 
 interface AudioUploaderProps {
@@ -79,16 +79,12 @@ export default function AudioUploader({
         uploadFile = await compressAudio(file)
       }
 
-      const formData = new FormData()
-      formData.append('file', uploadFile)
-      const res = await fetch('/api/upload', { method: 'POST', body: formData })
-      if (!res.ok) throw new Error('Upload failed')
-      const data = await res.json()
-      const url = Array.isArray(data.uploads) ? (data.uploads[0] as { url: string })?.url : data.url
-      if (!url) throw new Error('No URL returned')
+      const uploads = await uploadMediaFiles([uploadFile])
+      const url = uploads[0]?.url
+      if (!url) throw new Error('The upload returned no file. Please try again.')
       onChange(url)
-    } catch {
-      toastError('Failed to upload audio')
+    } catch (err) {
+      toastError(err instanceof Error ? err.message : 'Failed to upload audio')
     } finally {
       setUploading(false)
       setOptimizing(false)

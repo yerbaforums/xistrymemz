@@ -59,6 +59,16 @@ const TYPE_EXTENSIONS = {
   'audio/wav': 'wav',
 } as const
 
+/** Validation/storage failures carry the HTTP status the client maps to a friendly message. */
+class UploadError extends Error {
+  status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.name = 'UploadError'
+    this.status = status
+  }
+}
+
 function isValidMimeType(mimeType: string): mimeType is typeof ALLOWED_TYPES[number] {
   return ALLOWED_TYPES.includes(mimeType as typeof ALLOWED_TYPES[number])
 }
@@ -141,11 +151,14 @@ export async function POST(request: Request) {
       const ext = f.name.split('.').pop()?.toLowerCase() || ''
 
       if (!isValidMimeType(mimeType)) {
-        throw new Error(`Invalid file type: ${mimeType}`)
+        throw new UploadError(
+          `Unsupported file type${mimeType ? `: ${mimeType}` : ''}. Please use JPEG, PNG, WebP, GIF, MP4, WebM, or MP3/M4A audio.`,
+          415,
+        )
       }
 
       if (isDangerousExtension(ext)) {
-        throw new Error('File extension not allowed')
+        throw new UploadError('That file type is not allowed.', 400)
       }
 
       const bytes = await f.arrayBuffer()
@@ -154,11 +167,11 @@ export async function POST(request: Request) {
       const maxSize = getMaxSize(mimeType)
 
       if (fileSize > maxSize) {
-        throw new Error(`File too large. Max: ${maxSize / (1024 * 1024)}MB`)
+        throw new UploadError(`That file is too large (max ${maxSize / (1024 * 1024)}MB).`, 413)
       }
 
       if (!validateMagicBytes(buffer, mimeType)) {
-        throw new Error('Invalid file content')
+        throw new UploadError('That file looks corrupted or is not a real media file.', 400)
       }
 
       const compressed = await compressImage(buffer, mimeType)
@@ -202,7 +215,7 @@ export async function POST(request: Request) {
           await writeFile(filepath, compressed)
           url = `/uploads/${session.user.id}/${safeFilename}`
         } else {
-          throw new Error('Image storage is temporarily unavailable. Please try again later.')
+          throw new UploadError('Image storage is temporarily unavailable. Please try again later.', 503)
         }
       }
 
@@ -212,6 +225,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ uploads, url: uploads[0].url })
   } catch (error) {
     console.error('Upload error:', error)
-    return NextResponse.json({ error: error instanceof Error ? error.message : 'Upload failed' }, { status: 500 })
+    if (error instanceof UploadError) {
+      return NextResponse.json({ error: error.message }, { status: error.status })
+    }
+    return NextResponse.json({ error: 'Upload failed. Please try again.' }, { status: 500 })
   }
 }

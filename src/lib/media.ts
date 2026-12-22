@@ -261,6 +261,111 @@ export async function compressAudio(file: File, targetBitrate = AUDIO_COMPRESS_B
 /** Client-side photo shrink: downscale to fit 1600px, output WebP (JPEG fallback). */
 export const IMAGE_SHRINK_MAX_DIM = 1600
 export const IMAGE_SHRINK_QUALITY = 0.75
+/**
+ * Safe ceiling for a single upload request body. Vercel rejects bodies over
+ * ~4.5MB before the route runs (often as a non-JSON 413), so anything headed
+ * to /api/upload must be compressed under ~4MB first — multipart overhead
+ * included. Files that cannot get under this get a specific client message
+ * instead of a generic failure.
+ */
+export const UPLOAD_SAFE_MAX_BYTES = 4 * 1024 * 1024
+const UPLOAD_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
+
+export class UploadError extends Error {
+  status?: number
+  constructor(message: string, status?: number) {
+    super(message)
+    this.name = 'UploadError'
+    this.status = status
+  }
+}
+
+function formatMB(bytes: number): string {
+  return `${(bytes / (1024 * 1024)).toFixed(1)}MB`
+}
+
+/**
+ * Shrink an image for upload and enforce the effective size limit locally,
+ * so oversized/unsupported phone photos fail with a specific reason instead
+ * of a platform 413. Throws UploadError with a user-ready message.
+ */
+export async function prepareImageForUpload(
+  file: File,
+  maxBytes: number = UPLOAD_SAFE_MAX_BYTES,
+): Promise<File> {
+  const processed = await shrinkImage(file)
+  const type = (processed.type || '').toLowerCase()
+  if (type.startsWith('image/') && !UPLOAD_IMAGE_TYPES.has(type)) {
+    throw new UploadError(
+      `"${file.name}" is ${type.replace('image/', '').toUpperCase()}${type === 'image/heic' || type === 'image/heif' ? ' (iPhone format)' : ''}, which can't be uploaded here. Please use JPEG, PNG, WebP, or GIF.`,
+      415,
+    )
+  }
+  if (processed.size > maxBytes) {
+    throw new UploadError(
+      `"${file.name}" is still ${formatMB(processed.size)} after compression (max about ${formatMB(maxBytes)}). Try a smaller or cropped photo.`,
+      413,
+    )
+  }
+  return processed
+}
+
+export interface UploadedMedia {
+  url: string
+  mimeType?: string
+  size?: number
+}
+
+interface UploadResponseBody {
+  uploads?: Array<{ url?: string; mimeType?: string; size?: number }>
+  url?: string
+  error?: string
+}
+
+/**
+ * POST files to /api/upload and map every failure mode (offline, session,
+ * quota, platform 413, validation, storage outage) to one user-ready
+ * UploadError message. All upload surfaces should go through here.
+ */
+export async function uploadMediaFiles(files: File[]): Promise<UploadedMedia[]> {
+  if (files.length === 0) throw new UploadError('No file selected.')
+  const formData = new FormData()
+  for (const file of files) formData.append('file', file, file.name)
+
+  let res: Response
+  try {
+    res = await fetch('/api/upload', { method: 'POST', body: formData })
+  } catch {
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false
+    throw new UploadError(
+      offline
+        ? 'You appear to be offline. Reconnect and try uploading again.'
+        : 'Network error while uploading. Check your connection and try again.',
+    )
+  }
+
+  const data = (await res.json().catch(() => null)) as UploadResponseBody | null
+  if (!res.ok) {
+    const serverMsg = data?.error
+    if (res.status === 401) throw new UploadError('Your session expired. Please sign in again.', 401)
+    if (res.status === 413) {
+      throw new UploadError(serverMsg || 'That file is too large to upload (max about 4MB). Try a smaller or cropped file.', 413)
+    }
+    if (res.status === 429) throw new UploadError(serverMsg || 'Upload limit reached. Please wait and try again.', 429)
+    if (res.status === 400 || res.status === 415) {
+      throw new UploadError(serverMsg || 'That file type is not supported. Please use JPEG, PNG, WebP, GIF, MP4, WebM, or MP3/M4A audio.', res.status)
+    }
+    if (res.status === 503) throw new UploadError(serverMsg || 'Image storage is temporarily unavailable. Please try again later.', 503)
+    throw new UploadError(serverMsg || 'Upload service is temporarily unavailable. Please try again later.', res.status)
+  }
+
+  const uploads = (data?.uploads ?? [])
+    .filter((u) => typeof u?.url === 'string' && u.url.length > 0)
+    .map((u) => ({ url: u.url as string, mimeType: u.mimeType, size: u.size }))
+  if (uploads.length > 0) return uploads
+  if (data?.url) return [{ url: data.url }]
+  throw new UploadError('The upload returned no file. Please try again.', res.status)
+}
 
 export async function shrinkImage(
   file: File,
@@ -280,8 +385,10 @@ export async function shrinkImage(
       return file
     }
     const scale = Math.min(1, maxDim / Math.max(width, height))
-    // Already small enough and already efficient — skip re-encode.
-    if (scale >= 1 && (file.type === 'image/webp' || file.type === 'image/jpeg')) {
+    // Already small enough and already efficient — skip re-encode. Files over
+    // the safe upload ceiling still get re-encoded (dimensions unchanged but
+    // quality-75 output) so a high-bitrate JPEG can get under the limit.
+    if (scale >= 1 && file.size <= UPLOAD_SAFE_MAX_BYTES && (file.type === 'image/webp' || file.type === 'image/jpeg')) {
       bitmap.close()
       return file
     }

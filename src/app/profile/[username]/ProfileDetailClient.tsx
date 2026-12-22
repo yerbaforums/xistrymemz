@@ -34,6 +34,7 @@ import ReplySection from '@/components/ReplySection'
 import BookAppointmentModal from '@/components/BookAppointmentModal'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { useToast } from '@/context/ToastContext'
+import { prepareImageForUpload, uploadMediaFiles } from '@/lib/media'
 import Button from '@/components/ui/Button'
 import { EmptyState } from '@/components/EmptyState'
 import Skeleton from '@/components/Skeleton'
@@ -546,12 +547,10 @@ export default function ProfilePage() {
     if (!file || !user) return
     setAvatarUploading(true)
     try {
-      const fd = new FormData()
-      fd.append('file', file)
-      const res = await fetch('/api/upload', { method: 'POST', body: fd })
-      if (!res.ok) throw new Error('Upload failed')
-      const data = await res.json()
-      const url = data.url
+      const prepared = await prepareImageForUpload(file)
+      const uploads = await uploadMediaFiles([prepared])
+      const url = uploads[0]?.url
+      if (!url) throw new Error('The upload returned no file. Please try again.')
       const updateRes = await fetch(`/api/users/${user.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -567,7 +566,7 @@ export default function ProfilePage() {
       }
     } catch (err) {
       console.error('Avatar upload failed:', err)
-      toastError('Failed to upload avatar. Please try again.')
+      toastError(err instanceof Error ? err.message : 'Failed to upload avatar. Please try again.')
     } finally {
       setAvatarUploading(false)
       if (avatarInputRef.current) avatarInputRef.current.value = ''
@@ -579,12 +578,10 @@ export default function ProfilePage() {
     if (!file || !user) return
     setCoverUploading(true)
     try {
-      const fd = new FormData()
-      fd.append('file', file)
-      const res = await fetch('/api/upload', { method: 'POST', body: fd })
-      if (!res.ok) throw new Error('Upload failed')
-      const data = await res.json()
-      const url = data.url
+      const prepared = await prepareImageForUpload(file)
+      const uploads = await uploadMediaFiles([prepared])
+      const url = uploads[0]?.url
+      if (!url) throw new Error('The upload returned no file. Please try again.')
       const updateRes = await fetch(`/api/users/${user.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -599,7 +596,7 @@ export default function ProfilePage() {
       }
     } catch (err) {
       console.error('Cover upload failed:', err)
-      toastError('Failed to upload cover image. Please try again.')
+      toastError(err instanceof Error ? err.message : 'Failed to upload cover image. Please try again.')
     } finally {
       setCoverUploading(false)
       if (coverInputRef.current) coverInputRef.current.value = ''
@@ -769,7 +766,7 @@ export default function ProfilePage() {
               {coverUploading ? '...' : 'Change Cover'}
             </Button>
           )}
-          <input ref={coverInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={handleCoverUpload} style={{ display: 'none' }} />
+          <input ref={coverInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/avif" onChange={handleCoverUpload} style={{ display: 'none' }} />
         </IpfsCover>
         
            <div className={styles.profileContent}>
@@ -786,7 +783,7 @@ export default function ProfilePage() {
                     </div>
                   )}
                 </div>
-                <input ref={avatarInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={handleAvatarUpload} style={{ display: 'none' }} />
+                <input ref={avatarInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/avif" onChange={handleAvatarUpload} style={{ display: 'none' }} />
                 {user.verifiedIdentity && (
                  <div className={styles.verifiedBadge}>
                    <img src="/logo.png" alt="Verified" width={20} height={20} className={styles.logoBadge} />

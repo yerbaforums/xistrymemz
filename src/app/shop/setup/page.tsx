@@ -13,6 +13,7 @@ import Button from '@/components/ui/Button'
 import Skeleton from '@/components/Skeleton'
 import Breadcrumbs from '@/components/Breadcrumbs'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { prepareImageForUpload, uploadMediaFiles, UploadError } from '@/lib/media'
 
 interface ShopData {
   shopName: string | null
@@ -174,23 +175,20 @@ export default function SetupShopPage() {
 
   const handleImageUpload = async (file: File, type: 'shop' | 'product', callback: (url: string) => void) => {
     setUploading(true)
-    const formData = new FormData()
-    formData.append('file', file)
-
     try {
-      const res = await fetch('/api/upload', { method: 'POST', body: formData })
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}))
-        throw new Error(data.error || 'Upload failed')
-      }
-      const data = await res.json()
-      if (data.url) {
-        callback(data.url)
-        success('Image uploaded!')
-      }
+      const prepared = await prepareImageForUpload(file)
+      const uploads = await uploadMediaFiles([prepared])
+      const url = uploads[0]?.url
+      if (!url) throw new UploadError('The upload returned no file. Please try again.')
+      callback(url)
+      success('Image uploaded!')
     } catch (err) {
       console.error(err)
-      error('Failed to upload image. Try using an image URL instead.')
+      // Specific upload problems (too large, unsupported, offline, quota)
+      // are more useful than the generic fallback; keep the URL hint only
+      // for unexpected failures.
+      if (err instanceof UploadError) error(err.message)
+      else error('Failed to upload image. Try a smaller JPEG/PNG, or use an image URL instead.')
     } finally {
       setUploading(false)
     }

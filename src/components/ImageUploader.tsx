@@ -3,7 +3,7 @@
 import { useState, useRef } from 'react'
 import IpfsImage from '@/components/IpfsImage'
 import { useToast } from '@/context/ToastContext'
-import { probeMediaDuration, formatDuration, compressVideo, shrinkImage, MAX_VIDEO_DURATION_SEC, MAX_VIDEO_SIZE_MB, shouldCompressVideo } from '@/lib/media'
+import { probeMediaDuration, formatDuration, compressVideo, prepareImageForUpload, uploadMediaFiles, UPLOAD_SAFE_MAX_BYTES, MAX_VIDEO_DURATION_SEC, MAX_VIDEO_SIZE_MB, shouldCompressVideo } from '@/lib/media'
 import { normalizeVideoUrl, POST_VIDEO_KINDS, MEDIA_LINK_HINT } from '@/lib/media-links'
 
 interface ImageUploaderProps {
@@ -58,26 +58,25 @@ export default function ImageUploader({
 
     setUploading(true)
     try {
-      const formData = new FormData()
+      // Shrink + size-check photos in-browser first (1600px WebP): beats the
+      // 4.5MB serverless body wall and keeps free-tier storage tiny. Files
+      // that can't get under the effective limit fail here with a specific
+      // reason instead of a generic platform error.
+      const effectiveMax = Math.min(maxSizeMB * 1024 * 1024, UPLOAD_SAFE_MAX_BYTES)
+      const prepared: File[] = []
       for (const file of files) {
-        // Shrink photos in-browser first (1600px WebP): beats the 4.5MB
-        // serverless body wall and keeps free-tier storage tiny.
-        const processed = await shrinkImage(file)
-        if (processed.size > maxSizeMB * 1024 * 1024) {
-          toastError(`File too large: ${file.name}. Max ${maxSizeMB}MB`)
-          continue
+        try {
+          prepared.push(await prepareImageForUpload(file, effectiveMax))
+        } catch (err) {
+          toastError(err instanceof Error ? err.message : `Could not prepare "${file.name}" for upload`)
         }
-        formData.append('file', processed, processed.name)
       }
-      if (![...formData.keys()].length) return
+      if (prepared.length === 0) return
 
-      const res = await fetch('/api/upload', { method: 'POST', body: formData })
-      const data = await res.json().catch(() => null)
-      if (!res.ok) throw new Error((data as { error?: string } | null)?.error || 'Upload failed')
-      const newUrls = Array.isArray(data.uploads) ? (data.uploads as Array<{ url: string }>).map((u) => u.url) : [data.url]
-      onChange([...images, ...newUrls])
+      const uploads = await uploadMediaFiles(prepared)
+      onChange([...images, ...uploads.map((u) => u.url)])
     } catch (err) {
-      toastError(err instanceof Error && err.message !== 'Upload failed' ? err.message : 'Failed to upload images')
+      toastError(err instanceof Error ? err.message : 'Failed to upload images')
     } finally {
       setUploading(false)
       if (inputRef.current) inputRef.current.value = ''
@@ -130,16 +129,12 @@ export default function ImageUploader({
         }
       }
 
-      const formData = new FormData()
-      formData.append('file', uploadFile)
-      const res = await fetch('/api/upload', { method: 'POST', body: formData })
-      const data = await res.json().catch(() => null)
-      if (!res.ok) throw new Error((data as { error?: string } | null)?.error || 'Upload failed')
-      const url = Array.isArray(data.uploads) ? (data.uploads[0] as { url: string })?.url : data.url
-      if (!url) throw new Error('No URL returned')
+      const uploads = await uploadMediaFiles([uploadFile])
+      const url = uploads[0]?.url
+      if (!url) throw new Error('The upload returned no file. Please try again.')
       onVideoUrlChange(url)
     } catch (err) {
-      toastError(err instanceof Error && err.message !== 'Upload failed' ? err.message : 'Failed to upload video')
+      toastError(err instanceof Error ? err.message : 'Failed to upload video')
     } finally {
       setVideoUploading(false)
       setVideoOptimizing(false)
@@ -232,7 +227,7 @@ export default function ImageUploader({
           )
         )}
       </div>
-      <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple onChange={handleFiles} style={{ display: 'none' }} />
+      <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,image/avif" multiple onChange={handleFiles} style={{ display: 'none' }} />
       {supportsVideo && allowVideoUpload && (
         <input ref={videoInputRef} type="file" accept="video/mp4,video/webm" onChange={handleVideoFile} style={{ display: 'none' }} />
       )}

@@ -5,6 +5,8 @@ import { useSession } from 'next-auth/react'
 import { EmptyState } from '@/components/EmptyState'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import IpfsImage from '@/components/IpfsImage'
+import { useToast } from '@/context/ToastContext'
+import { prepareImageForUpload, uploadMediaFiles } from '@/lib/media'
 import styles from './project-updates.module.css'
 
 interface UpdateUser { id: string; name: string | null; image: string | null }
@@ -23,6 +25,7 @@ interface Props {
 }
 
 export default function ProjectUpdates({ projectId, isOwner, isEditor }: Props) {
+  const { error: toastError } = useToast()
   const [updates, setUpdates] = useState<ProjectUpdate[]>([])
   const [content, setContent] = useState('')
   const [posting, setPosting] = useState(false)
@@ -47,14 +50,13 @@ export default function ProjectUpdates({ projectId, isOwner, isEditor }: Props) 
   const handleUploadImage = async (file: File) => {
     setUploadingImg(true)
     try {
-      const formData = new FormData()
-      formData.append('file', file)
-      const res = await fetch('/api/upload', { method: 'POST', body: formData })
-      if (res.ok) {
-        const data = await res.json()
-        setUploadedImages(prev => [...prev, data.url || data.data?.url])
-      }
-    } catch {} finally { setUploadingImg(false) }
+      const prepared = await prepareImageForUpload(file)
+      const uploads = await uploadMediaFiles([prepared])
+      const url = uploads[0]?.url
+      if (url) setUploadedImages(prev => [...prev, url])
+    } catch (err) {
+      toastError(err instanceof Error ? err.message : 'Failed to upload image')
+    } finally { setUploadingImg(false) }
   }
 
   const handlePost = async () => {
@@ -114,7 +116,7 @@ export default function ProjectUpdates({ projectId, isOwner, isEditor }: Props) 
               type="file"
               accept="image/*"
               hidden
-              onChange={e => { const f = e.target.files?.[0]; if (f) handleUploadImage(f) }}
+              onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void handleUploadImage(f) }}
             />
             <button type="button" onClick={() => fileInputRef.current?.click()} disabled={uploadingImg} className={styles.addImageBtn}>
               {uploadingImg ? 'Uploading...' : '📷 Add Image'}
