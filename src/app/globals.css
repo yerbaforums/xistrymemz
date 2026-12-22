@@ -410,6 +410,20 @@ a:focus-visible {
   max-width: 800px;
 }
 
+/* Phones: 16px form controls prevent iOS focus zoom; reclaim modal padding. */
+@media (max-width: 768px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  .modal {
+    padding: 16px;
+    width: 94%;
+  }
+}
+
 .form-group {
   margin-bottom: 16px;
 }

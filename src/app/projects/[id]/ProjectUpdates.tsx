@@ -60,7 +60,7 @@ export default function ProjectUpdates({ projectId, isOwner, isEditor }: Props) 
   }
 
   const handlePost = async () => {
-    if (!content.trim()) return
+    if (!content.trim() && uploadedImages.length === 0) return
     setPosting(true)
     try {
       const images = uploadedImages.length > 0 ? JSON.stringify(uploadedImages) : null
@@ -126,7 +126,7 @@ export default function ProjectUpdates({ projectId, isOwner, isEditor }: Props) 
             )}
           </div>
           <div className={styles.postActions}>
-            <button onClick={handlePost} disabled={!content.trim() || posting}
+            <button onClick={handlePost} disabled={(!content.trim() && uploadedImages.length === 0) || posting}
               className={styles.postBtn}>
               {posting ? 'Posting...' : 'Post Update →'}
             </button>

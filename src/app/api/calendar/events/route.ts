@@ -59,6 +59,18 @@ export async function GET() {
       .map(j => j.event)
       .filter(e => e && e.eventDate)
 
+    // Marketplace events I organize — previously missing from my own planner
+    // unless I also clicked Join on them. Read live from Event so edits and
+    // cancellations stay in sync (no shadow UserEvent copies to drift).
+    const organizedEvents = await prisma.event.findMany({
+      where: { organizerId: userId, isCancelled: false },
+      orderBy: { eventDate: 'asc' },
+      select: {
+        id: true, title: true, description: true, eventDate: true,
+        endDate: true, location: true, imageUrl: true,
+      },
+    })
+
     // Own requests carrying a deadline.
     const requestDeadlines = await prisma.request.findMany({
       where: { userId, deadline: { not: null } },
@@ -85,6 +97,7 @@ export async function GET() {
       publicEvents,
       connectionEvents,
       joinedEvents,
+      organizedEvents,
       requestDeadlines,
       rentalWindows,
     })

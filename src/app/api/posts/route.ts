@@ -136,8 +136,9 @@ export async function POST(request: NextRequest) {
 
     const { content, imageUrl, videoUrl, images, targetUserId, context, parentId, referenceType, referenceId, referenceTitle } = validation.data
 
-    if (!content?.trim() && !referenceType && !parentId) {
-      return apiError("Content is required", 400)
+    const hasImages = Boolean(imageUrl) || (images?.some((img) => img?.trim()) ?? false)
+    if (!content?.trim() && !hasImages && !videoUrl && !referenceType && !parentId) {
+      return apiError("Add text, a photo, or a video to post.", 400)
     }
 
     if (videoUrl && !isAllowedMediaUrl(videoUrl, POST_VIDEO_KINDS)) {

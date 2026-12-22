@@ -605,7 +605,7 @@ export default function ProfilePage() {
 
   const handleCreatePost = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newPost.trim() || !user) return
+    if ((!newPost.trim() && newPostImages.length === 0 && !newPostVideo) || !user) return
 
     setPosting(true)
     try {
@@ -613,7 +613,7 @@ export default function ProfilePage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          content: newPost,
+          content: newPost.trim(),
           targetUserId: isOwnProfile ? undefined : user.id,
           images: newPostImages.length > 0 ? newPostImages : undefined,
           videoUrl: newPostVideo || null
@@ -1189,7 +1189,7 @@ export default function ProfilePage() {
                 </div>
                 <div className={styles.formPostActions}>
                   <span className={styles.charCount}>{newPost.length}/2000</span>
-                  <Button type="submit" disabled={posting || !newPost.trim()} className={styles.postBtn}>
+                  <Button type="submit" disabled={posting || (!newPost.trim() && newPostImages.length === 0 && !newPostVideo)} className={styles.postBtn}>
                     {posting ? 'Posting...' : (isOwnProfile ? 'Post' : 'Post on Wall')}
                   </Button>
                 </div>

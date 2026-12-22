@@ -67,6 +67,7 @@ interface Request {
     shopSlug: string | null
     donationAddresses: DonationAddr[]
   }
+  hashtags?: string[]
   commentCount: number
   fulfillmentCount: number
   supportCount: number
@@ -663,7 +664,7 @@ export default function RequestsClient({ initialRequests, userId, userRole, isAu
 
                       <div className={styles.cardActions}>
                         {canManage && (
-                          <button onClick={() => { setEditingRequest(req); setEditForm({ title: req.title, description: req.description || '', category: req.category, priority: req.priority, budget: req.budget?.toString() || '', goalAmount: req.goalAmount?.toString() || '', payoutCurrency: req.payoutCurrency || 'FUSD', location: req.location || '', isPublic: req.isPublic, allowFulfillments: req.allowFulfillments, showDonationAddress: req.showDonationAddress, images: req.imageUrl ? [req.imageUrl] : [], hashtags: [] }) }} className={styles.editBtn}>Edit</button>
+                          <button onClick={() => { setEditingRequest(req); setEditForm({ title: req.title, description: req.description || '', category: req.category, priority: req.priority, budget: req.budget?.toString() || '', goalAmount: req.goalAmount?.toString() || '', payoutCurrency: req.payoutCurrency || 'FUSD', location: req.location || '', isPublic: req.isPublic, allowFulfillments: req.allowFulfillments, showDonationAddress: req.showDonationAddress, images: req.imageUrl ? [req.imageUrl] : [], hashtags: req.hashtags || [] }) }} className={styles.editBtn}>Edit</button>
                         )}
                         {canManage && <button onClick={() => setDeleteTarget(req.id)} className={styles.deleteBtn}>Delete</button>}
                         <Link href={`/requests/${req.id}`} className={styles.viewDetailsBtn}>View Details →</Link>

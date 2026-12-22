@@ -111,9 +111,11 @@ function PostForm({ onDone }: { onDone: () => void }) {
   const [pendingLink, setPendingLink] = useState<{ type: string; id: string; title: string } | null>(null)
   const mentionRef = useRef<MentionInputHandle>(null)
 
+  const canPost = Boolean(content.trim()) || images.length > 0 || Boolean(videoUrl)
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!content.trim()) return
+    if (!canPost) return
     setPosting(true)
     try {
       const res = await fetch('/api/posts', {
@@ -121,7 +123,7 @@ function PostForm({ onDone }: { onDone: () => void }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           content: content.trim(),
-          images: images.length > 0 ? JSON.stringify(images) : null,
+          images: images.length > 0 ? images : null,
           videoUrl: videoUrl || null,
           context: 'PROFILE',
           hashtags: hashtags.length > 0 ? hashtags : undefined,
@@ -196,7 +198,7 @@ function PostForm({ onDone }: { onDone: () => void }) {
       </div>
       <div className={styles.formActions}>
         <button type="button" onClick={onDone} className="btn-ghost">Cancel</button>
-        <button type="submit" disabled={posting || !content.trim()} className="btn-primary">
+        <button type="submit" disabled={posting || !canPost} className="btn-primary">
           {posting ? 'Posting...' : '✏️ Post'}
         </button>
       </div>

@@ -132,8 +132,8 @@ function EventDetailContent() {
     setEditFormData({
       title: event.title,
       description: event.description || '',
-      imageUrl: '',
-      images: [],
+      imageUrl: event.imageUrl || '',
+      images: event.imageUrl ? [event.imageUrl] : [],
       eventCategory: event.eventCategory || 'GENERAL',
       eventDate: event.eventDate ? event.eventDate.slice(0, 16) : '',
       endDate: event.endDate ? event.endDate.slice(0, 16) : '',
@@ -189,6 +189,7 @@ function EventDetailContent() {
         body: JSON.stringify({
           title: editFormData.title,
           description: editFormData.description,
+          imageUrl: editFormData.images[0] || editFormData.imageUrl || null,
           eventCategory: editFormData.eventCategory,
           eventDate: editFormData.eventDate || undefined,
           endDate: editFormData.endDate || undefined,
@@ -558,6 +559,7 @@ function EventDetailContent() {
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <span style={{ fontSize: '0.85rem' }}>{event.isTicketed ? '🎫 Tickets are on — watch requests under Manage Tickets.' : '🎫 Want tickets? Edit event → enable Ticketed.'}</span>
             <span style={{ fontSize: '0.85rem' }}>📌 Pin it to your local boards below to get found.</span>
+            <Link href="/dashboard/calendar" style={{ fontSize: '0.85rem' }}>🗓️ View in My Planner</Link>
             <button onClick={dismissFresh} style={{ marginLeft: 'auto', background: 'transparent', border: '1px solid #86efac', borderRadius: 6, padding: '4px 10px', cursor: 'pointer', fontSize: '0.78rem' }}>Dismiss</button>
           </div>
         </div>

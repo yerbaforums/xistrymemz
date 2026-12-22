@@ -1,7 +1,10 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
+import { useSession } from 'next-auth/react'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { useToast } from '@/context/ToastContext'
 import Link from 'next/link'
 import IpfsImage from '@/components/IpfsImage'
 import HashtagText from '@/components/HashtagText'
@@ -45,6 +48,10 @@ interface PostData {
 
 export default function PostPage() {
   const params = useParams()
+  const router = useRouter()
+  const { data: session } = useSession()
+  const { error: toastError } = useToast()
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const postId = params.id as string
   const [post, setPost] = useState<PostData | null>(null)
   const [likes, setLikes] = useState(0)
@@ -83,6 +90,20 @@ export default function PostPage() {
 
   const imageList = post.images ? (() => { try { const p = JSON.parse(post.images); return Array.isArray(p) ? p : [] } catch { return [] } })() : []
   const isRepost = post.context === 'REPOST'
+  const isAuthor = !!session?.user?.id && session.user.id === post.userId
+
+  const handleDelete = async () => {
+    try {
+      const res = await fetch(`/api/posts/${post.id}`, { method: 'DELETE' })
+      if (!res.ok) {
+        const data = await res.json().catch(() => null)
+        throw new Error(data?.error || 'Failed to delete post')
+      }
+      router.push('/dashboard/feed')
+    } catch (err) {
+      toastError(err instanceof Error ? err.message : 'Failed to delete post')
+    }
+  }
 
   return (
     <div className={styles.page}>
@@ -174,7 +195,26 @@ export default function PostPage() {
             variant="full"
           />
           <PinToBoardButton entityType="POST" entityId={post.id} entityTitle={post.content?.slice(0, 50) || 'Post'} />
+          {isAuthor && (
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(true)}
+              style={{ padding: '6px 14px', borderRadius: 8, border: '1px solid var(--accent-secondary)', background: 'transparent', color: 'var(--accent-secondary)', cursor: 'pointer', fontSize: '0.85rem' }}
+              aria-label="Delete post"
+            >
+              🗑 Delete
+            </button>
+          )}
         </div>
+        <ConfirmDialog
+          isOpen={confirmDelete}
+          onClose={() => setConfirmDelete(false)}
+          onConfirm={() => void handleDelete()}
+          title="Delete post?"
+          message="This permanently deletes your post and its media. This can't be undone."
+          confirmLabel="Delete"
+          variant="danger"
+        />
       </div>
 
       <ReplySection postId={post.id} postAuthorId={post.userId} expandReply={expandReply} />

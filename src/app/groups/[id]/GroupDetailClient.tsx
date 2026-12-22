@@ -1209,11 +1209,15 @@ function GroupDetailContent() {
                 <textarea value={editForm.description} onChange={e => setEditForm({ ...editForm, description: e.target.value })} rows={3}  id="description"/>
               </div>
               <div className="form-group">
-                <label htmlFor="group-image-url">Group Image URL</label>
+                <label>Group Image</label>
+                <ImageUploader images={editForm.imageUrl ? [editForm.imageUrl] : []} onChange={urls => setEditForm({ ...editForm, imageUrl: urls[0] || '' })} maxImages={1} />
+                <label htmlFor="group-image-url">…or paste an image URL</label>
                 <input type="url" value={editForm.imageUrl} onChange={e => setEditForm({ ...editForm, imageUrl: e.target.value })} placeholder="https://..."  id="group-image-url"/>
               </div>
               <div className="form-group">
-                <label htmlFor="cover-image-url">Cover Image URL</label>
+                <label>Cover Image</label>
+                <ImageUploader images={editForm.coverImage ? [editForm.coverImage] : []} onChange={urls => setEditForm({ ...editForm, coverImage: urls[0] || '' })} maxImages={1} />
+                <label htmlFor="cover-image-url">…or paste a cover URL</label>
                 <input type="url" value={editForm.coverImage} onChange={e => setEditForm({ ...editForm, coverImage: e.target.value })} placeholder="https://..."  id="cover-image-url"/>
               </div>
               <div className="form-group">

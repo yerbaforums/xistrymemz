@@ -110,8 +110,8 @@ export default function LocationStatus() {
         flexShrink: 1,
       }}
     >
-      {loc.traveling ? '✈️' : '📍'}
-      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{displayLocation}</span>
+      <span style={{ flexShrink: 0 }} aria-hidden="true">{loc.traveling ? '✈️' : '📍'}</span>
+      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0, flexShrink: 1 }}>{displayLocation}</span>
       {loc.traveling && (
         <span style={{ opacity: 0.6, marginLeft: '2px' }}>traveling</span>
       )}

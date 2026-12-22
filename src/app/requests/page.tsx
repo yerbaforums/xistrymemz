@@ -46,6 +46,7 @@ export default async function RequestsPage() {
           }
         }
       },
+      hashtags: { include: { hashtag: { select: { tag: true } } } },
       _count: { select: { comments: true, fulfillments: true, supports: true, contributions: true } }
     },
     orderBy: { createdAt: 'desc' }
@@ -81,6 +82,7 @@ export default async function RequestsPage() {
     schoolContent: req.schoolContent,
     event: req.event,
     user: req.user,
+    hashtags: req.hashtags.map(h => h.hashtag.tag),
     commentCount: req._count.comments,
     fulfillmentCount: req._count.fulfillments,
     supportCount: req._count.supports,

@@ -348,11 +348,25 @@ export const counterOfferSchema = z.object({
   message: z.string().max(1000).optional()
 })
 
+// Some older clients send `images` as a JSON string instead of an array;
+// accept both so those payloads don't fail validation.
+const postImagesSchema = z.preprocess((value) => {
+  if (typeof value === 'string') {
+    try {
+      const parsed: unknown = JSON.parse(value)
+      return Array.isArray(parsed) ? parsed : undefined
+    } catch {
+      return undefined
+    }
+  }
+  return value
+}, z.array(z.string().max(3_000_000)).max(12).optional().nullable())
+
 export const postSchema = z.object({
   content: z.string().max(2000).default(''),
   imageUrl: z.string().max(500).optional().nullable(),
   videoUrl: z.string().max(500).optional().nullable(),
-  images: z.array(z.string()).optional().nullable(),
+  images: postImagesSchema,
   targetUserId: z.string().min(1).optional().nullable(),
   context: z.enum(['PROFILE', 'SHOP', 'SCHOOL', 'WALL', 'REPOST']).optional(),
   parentId: z.string().min(1).optional().nullable(),

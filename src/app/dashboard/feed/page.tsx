@@ -81,7 +81,7 @@ export default function DashboardFeed() {
 
   const handleCreatePost = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!session || posting || !postContent.trim()) return
+    if (!session || posting || (!postContent.trim() && postImages.length === 0)) return
     setPosting(true)
     try {
       const res = await fetch('/api/posts', {
@@ -210,7 +210,7 @@ export default function DashboardFeed() {
             <span className={styles.metaText}>
               {postContent.length}/2000
             </span>
-            <button type="submit" disabled={posting || !postContent.trim()}
+            <button type="submit" disabled={posting || (!postContent.trim() && postImages.length === 0)}
               className={styles.submitBtnBase}
               style={{
                 background: postContent.trim() ? 'var(--accent-primary)' : 'var(--bg-tertiary)',

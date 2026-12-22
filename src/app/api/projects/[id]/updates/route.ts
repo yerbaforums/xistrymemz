@@ -24,7 +24,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const body = await request.json()
   const { content, imageUrl, images } = body
 
-  if (!content?.trim()) return apiError("Content is required", 400)
+  const parsedImages: string[] = Array.isArray(images)
+    ? images.filter((entry: unknown) => typeof entry === 'string' && entry.trim())
+    : (() => { try { const p = JSON.parse(String(images ?? '')); return Array.isArray(p) ? p.filter((e: unknown) => typeof e === 'string' && e.trim()) : [] } catch { return [] } })()
+  if (!content?.trim() && !imageUrl && parsedImages.length === 0) return apiError("Add text or a photo to post an update.", 400)
 
   const project = await prisma.project.findUnique({
     where: { id: projectId },
@@ -45,9 +48,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const update = await prisma.projectUpdate.create({
     data: {
-      content: content.trim(),
-      imageUrl: imageUrl || null,
-      images: images || null,
+      content: typeof content === 'string' ? content.trim() : '',
+      imageUrl: imageUrl || parsedImages[0] || null,
+      images: parsedImages.length > 0 ? JSON.stringify(parsedImages) : (typeof images === 'string' ? images : null),
       userId: session.user.id,
       projectId
     },

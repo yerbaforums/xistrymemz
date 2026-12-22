@@ -12,6 +12,8 @@ import TranslateButton from '@/components/TranslateButton'
 import ViewCount from '@/components/ViewCount'
 import { useState } from 'react'
 import { useSession } from 'next-auth/react'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { useToast } from '@/context/ToastContext'
 import { getUserProfileUrl } from '@/lib/utils'
 import styles from './FeedItem.module.css'
 
@@ -66,6 +68,9 @@ function getImages(images: string | null): string[] {
 export default function FeedItem({ post }: { post: FeedPost }) {
   const [showReplies] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleted, setDeleted] = useState(false)
+  const { error: toastError, success: toastSuccess } = useToast()
   const [editContent, setEditContent] = useState(post.content)
   const [content, setContent] = useState(post.content)
   const { data: session } = useSession()
@@ -78,6 +83,22 @@ export default function FeedItem({ post }: { post: FeedPost }) {
     ? {}
     : { borderLeft: `4px solid var(--context-${(CONTEXT_CONFIG[contextKey] ? contextKey : 'profile').toLowerCase()})` }
   const isRepost = contextKey === 'REPOST'
+
+  const handleDelete = async () => {
+    try {
+      const res = await fetch(`/api/posts/${post.id}`, { method: 'DELETE' })
+      if (!res.ok) {
+        const data = await res.json().catch(() => null)
+        throw new Error(data?.error || 'Failed to delete post')
+      }
+      setDeleted(true)
+      toastSuccess('Post deleted')
+    } catch (err) {
+      toastError(err instanceof Error ? err.message : 'Failed to delete post')
+    }
+  }
+
+  if (deleted) return null
 
   return (
     <div className={`${styles.item} ${styles[ctxConfig.className] || ''}`} style={borderStyle}>
@@ -145,9 +166,14 @@ export default function FeedItem({ post }: { post: FeedPost }) {
             </span>
           )}
           {isOwner && !editing && (
-            <button onClick={() => { setEditContent(content); setEditing(true) }} className={styles.badge} style={{ cursor: 'pointer', background: 'transparent', border: '1px solid var(--border-color)' }} title="Edit post">
-              ✏️ Edit
-            </button>
+            <>
+              <button onClick={() => { setEditContent(content); setEditing(true) }} className={styles.badge} style={{ cursor: 'pointer', background: 'transparent', border: '1px solid var(--border-color)' }} title="Edit post">
+                ✏️ Edit
+              </button>
+              <button onClick={() => setConfirmDelete(true)} className={styles.badge} style={{ cursor: 'pointer', background: 'transparent', border: '1px solid var(--accent-secondary)', color: 'var(--accent-secondary)' }} title="Delete post" aria-label="Delete post">
+                🗑 Delete
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -233,6 +259,15 @@ export default function FeedItem({ post }: { post: FeedPost }) {
           <ReplySection postId={post.id} postAuthorId={post.userId} expandReply={showReplies} />
         </div>
       )}
+      <ConfirmDialog
+        isOpen={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={() => void handleDelete()}
+        title="Delete post?"
+        message="This permanently deletes your post and its media. This can't be undone."
+        confirmLabel="Delete"
+        variant="danger"
+      />
     </div>
   )
 }

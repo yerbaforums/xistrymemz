@@ -330,6 +330,7 @@ export default function CalendarWidget() {
         publicEvents: CalendarEvent[]
         connectionEvents: CalendarEvent[]
         joinedEvents?: unknown[]
+        organizedEvents?: unknown[]
         requestDeadlines?: unknown[]
         rentalWindows?: unknown[]
       } =
@@ -342,6 +343,7 @@ export default function CalendarWidget() {
             publicEvents: parsed?.publicEvents || [],
             connectionEvents: parsed?.connectionEvents || [],
             joinedEvents: parsed?.joinedEvents || [],
+            organizedEvents: parsed?.organizedEvents || [],
             requestDeadlines: parsed?.requestDeadlines || [],
             rentalWindows: parsed?.rentalWindows || [],
           }
@@ -351,10 +353,39 @@ export default function CalendarWidget() {
       }
       const tagKind = (list: CalendarEvent[], kind: NonNullable<CalendarEvent['kind']>) =>
         (list || []).map(e => ({ ...e, kind }))
-      setEvents([
+      // Events I organize must show on my own planner even if I never clicked
+      // Join on them. Dedupe by real event id across joined/organized/project
+      // sources (ids arrive as `evt-<id>` or bare `<id>` depending on source).
+      const eventKey = (e: CalendarEvent) => e.id.replace(/^evt-/, '')
+      const dedupeEvents = (list: CalendarEvent[]) => {
+        const seen = new Set<string>()
+        return list.filter(e => {
+          if (e.kind !== 'event' && e.kind !== 'project') return true
+          const key = eventKey(e)
+          if (seen.has(key)) return false
+          seen.add(key)
+          return true
+        })
+      }
+      const organizedMapped = (((data.organizedEvents || []) as Array<{ id: string; title: string; description?: string | null; eventDate?: string | null; endDate?: string | null; location?: string | null }>).map(e => ({
+        id: `evt-${e.id}`,
+        title: `🎉 Hosting: ${e.title}`,
+        description: e.description || undefined,
+        startDate: e.eventDate || '',
+        endDate: e.endDate || undefined,
+        allDay: !e.eventDate || !e.eventDate.includes('T'),
+        location: e.location || undefined,
+        color: '#f59e0b',
+        userId: '',
+        visibility: 'PRIVATE',
+        kind: 'event' as const,
+        link: `/events/${e.id}`,
+      })))
+      setEvents(dedupeEvents([
         ...tagKind(data.myEvents, 'personal'),
         ...tagKind(data.publicEvents, 'project'),
         ...tagKind(data.connectionEvents, 'connections'),
+        ...organizedMapped,
         ...((data.joinedEvents || []) as Array<{ id: string; title: string; description?: string | null; eventDate?: string | null; endDate?: string | null; location?: string | null }>).map(e => ({
           id: `evt-${e.id}`,
           title: `🎟️ ${e.title}`,
@@ -393,7 +424,7 @@ export default function CalendarWidget() {
           status: o.status,
           link: `/orders/${o.id}`,
         })),
-      ])
+      ]))
       
       let planList: EventJoinerResponse[] = []
       if (planRes.ok) {
@@ -419,7 +450,10 @@ export default function CalendarWidget() {
         kind: 'project',
         allDay: !joiner.event.eventDate || !joiner.event.eventDate.toString().includes('T'),
       }))
-      setEvents(prev => [...prev, ...planEvents])
+      setEvents(prev => {
+        const seenIds = new Set(prev.filter(e => e.kind === 'event' || e.kind === 'project').map(eventKey))
+        return [...prev, ...planEvents.filter(e => !seenIds.has(eventKey(e)))]
+      })
 
       if (tripsRes.ok) {
         const tripsData = await tripsRes.json()

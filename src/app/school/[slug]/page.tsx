@@ -350,13 +350,13 @@ export default function SchoolDetailPage({ params }: { params: Promise<{ slug: s
 
   const handleCreatePost = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newPost.trim()) return
+    if (!newPost.trim() && newPostImages.length === 0) return
     setPosting(true)
     try {
       const res = await fetch('/api/posts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: newPost, images: newPostImages.length > 0 ? newPostImages : undefined })
+        body: JSON.stringify({ content: newPost.trim(), images: newPostImages.length > 0 ? newPostImages : undefined })
       })
       if (res.ok) {
         setNewPost('')
@@ -790,7 +790,7 @@ export default function SchoolDetailPage({ params }: { params: Promise<{ slug: s
                 <ImageUploader images={newPostImages} onChange={setNewPostImages} maxImages={6} />
                 <div className={styles.postActions}>
                   <span className={styles.charCount}>{newPost.length}/2000</span>
-                  <button type="submit" disabled={posting || !newPost.trim()} className={styles.postBtn}>{posting ? 'Posting...' : 'Post'}</button>
+                  <button type="submit" disabled={posting || (!newPost.trim() && newPostImages.length === 0)} className={styles.postBtn}>{posting ? 'Posting...' : 'Post'}</button>
                 </div>
               </form>
             )}

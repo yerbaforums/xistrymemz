@@ -55,7 +55,7 @@ interface EventJoiner {
 }
 
 interface ProjectEvent {
-  id: string; title: string; description: string | null
+  id: string; title: string; description: string | null; imageUrl?: string | null
   eventCategory: string | null; eventDate: string | null; endDate: string | null
   location: string | null; locationDetails: string | null
   latitude: number | null; longitude: number | null
@@ -257,8 +257,8 @@ export default function ProjectDetailClient({ project: initialProject, userId, i
       setEventFormData({
         title: event.title,
         description: event.description || '',
-        imageUrl: '',
-        images: [],
+        imageUrl: event.imageUrl || '',
+        images: event.imageUrl ? [event.imageUrl] : [],
         eventCategory: event.eventCategory || 'GENERAL',
         eventDate: event.eventDate ? event.eventDate.slice(0, 16) : '',
         endDate: event.endDate ? event.endDate.slice(0, 16) : '',
@@ -430,6 +430,7 @@ export default function ProjectDetailClient({ project: initialProject, userId, i
       const payload: Record<string, unknown> = {
         title: eventFormData.title,
         description: eventFormData.description,
+        imageUrl: eventFormData.images[0] || eventFormData.imageUrl || null,
         eventCategory: eventFormData.eventCategory,
         eventDate: eventFormData.eventDate ? new Date(eventFormData.eventDate).toISOString() : null,
         endDate: eventFormData.endDate ? new Date(eventFormData.endDate).toISOString() : null,
@@ -455,7 +456,7 @@ export default function ProjectDetailClient({ project: initialProject, userId, i
         } else {
           const now = new Date().toISOString()
           const newEvent: ProjectEvent = {
-            id: updatedEvent.id, title: eventFormData.title, description: eventFormData.description || null,
+            id: updatedEvent.id, title: eventFormData.title, description: eventFormData.description || null, imageUrl: updatedEvent.imageUrl ?? eventFormData.images[0] ?? eventFormData.imageUrl ?? null,
             eventCategory: eventFormData.eventCategory || null, eventDate: eventFormData.eventDate ? new Date(eventFormData.eventDate).toISOString() : null,
             endDate: eventFormData.endDate ? new Date(eventFormData.endDate).toISOString() : null,
             location: eventFormData.location || null, locationDetails: eventFormData.locationDetails || null,

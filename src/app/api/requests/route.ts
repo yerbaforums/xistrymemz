@@ -83,6 +83,9 @@ export async function GET(request: Request) {
               }
             }
           },
+          hashtags: {
+            include: { hashtag: { select: { tag: true } } }
+          },
           _count: {
             select: { comments: true, fulfillments: true, supports: true, contributions: true }
           }
@@ -94,7 +97,11 @@ export async function GET(request: Request) {
       prisma.request.count({ where })
     ])
 
-    return NextResponse.json({ items: requests, total, page, pageSize, totalPages: Math.ceil(total / pageSize) })
+    const items = requests.map(({ hashtags, ...rest }) => ({
+      ...rest,
+      hashtags: hashtags.map(h => h.hashtag.tag),
+    }))
+    return NextResponse.json({ items, total, page, pageSize, totalPages: Math.ceil(total / pageSize) })
   } catch (error) {
     console.error('GET /api/requests:', error)
     return apiError("Internal server error", 500)

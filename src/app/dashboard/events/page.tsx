@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useToast } from '@/context/ToastContext'
 import EventFormFields, { getDefaultEventFormData } from '@/components/EventFormFields'
-import { serializeDonationAddresses, donationAddressesToLegacy } from '@/lib/donations'
+import { serializeDonationAddresses, donationAddressesToLegacy, hydrateDonationAddresses } from '@/lib/donations'
 import styles from './events.module.css'
 import type { DashboardEvent } from '@/types/event'
 import type { EventFormData } from '@/components/EventFormFields'
@@ -61,11 +61,11 @@ export default function DashboardEvents() {
       setEditFormData({
         title: editingEvent.title,
         description: editingEvent.description || '',
-        imageUrl: '',
-        images: [],
+        imageUrl: editingEvent.imageUrl || '',
+        images: editingEvent.imageUrl ? [editingEvent.imageUrl] : [],
         eventCategory: editingEvent.eventCategory || 'GENERAL',
         eventDate: editingEvent.eventDate ? editingEvent.eventDate.slice(0, 16) : '',
-        endDate: '',
+        endDate: editingEvent.endDate ? editingEvent.endDate.slice(0, 16) : '',
         location: editingEvent.location || '',
         locationDetails: editingEvent.locationDetails || '',
         gateLocation: (editingEvent as { gateLocation?: boolean }).gateLocation || false,
@@ -78,23 +78,27 @@ export default function DashboardEvents() {
         currency: editingEvent.currency || 'USD',
         visibility: 'PUBLIC',
         eventType: 'public',
-        needsVolunteers: false,
-        volunteerRoles: '',
-        volunteerDescription: '',
+        needsVolunteers: editingEvent.needsVolunteers || false,
+        volunteerRoles: editingEvent.volunteerRoles || '',
+        volunteerDescription: editingEvent.volunteerDescription || '',
         acceptsDonations: editingEvent.acceptsDonations || false,
-        selectedDonationAddrs: [],
-        isVirtual: false,
-        meetingLink: '',
+        selectedDonationAddrs: hydrateDonationAddresses(
+          editingEvent.donationAddress,
+          editingEvent.donationCurrency,
+          (editingEvent as DashboardEvent & { donationAddresses?: string | null }).donationAddresses,
+        ),
+        isVirtual: editingEvent.isVirtual || false,
+        meetingLink: editingEvent.meetingLink || '',
         videoRoomId: null,
         hashtags: editingEvent.hashtags || [],
         projectId: editingEvent.projectId || null,
         projectTitle: editingEvent.projectTitle || null,
         groupId: editingEvent.groupId || null,
         groupTitle: editingEvent.groupTitle || null,
-        schoolId: null,
-        shopId: null,
-        recurrenceRule: null,
-        recurrenceEnd: '',
+        schoolId: editingEvent.schoolId || null,
+        shopId: editingEvent.shopId || null,
+        recurrenceRule: (editingEvent as DashboardEvent & { recurrenceRule?: string | null }).recurrenceRule || null,
+        recurrenceEnd: (editingEvent as DashboardEvent & { recurrenceEnd?: string | null }).recurrenceEnd?.slice(0, 10) || '',
       })
     }
   }, [editingEvent])
@@ -174,6 +178,7 @@ export default function DashboardEvents() {
         body: JSON.stringify({
           title: editFormData.title,
           description: editFormData.description,
+          imageUrl: editFormData.images[0] || editFormData.imageUrl || null,
           eventCategory: editFormData.eventCategory,
           eventDate: editFormData.eventDate || undefined,
           endDate: editFormData.endDate || undefined,
