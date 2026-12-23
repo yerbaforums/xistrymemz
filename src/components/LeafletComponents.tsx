@@ -8,4 +8,5 @@ export const Marker = dynamic(() => import('react-leaflet').then(m => m.Marker),
 export const Popup = dynamic(() => import('react-leaflet').then(m => m.Popup), { ssr: false })
 export const Tooltip = dynamic(() => import('react-leaflet').then(m => m.Tooltip), { ssr: false })
 export const Polyline = dynamic(() => import('react-leaflet').then(m => m.Polyline), { ssr: false })
+export const CircleMarker = dynamic(() => import('react-leaflet').then(m => m.CircleMarker), { ssr: false })
 export const MapContainerRaw = MapContainer

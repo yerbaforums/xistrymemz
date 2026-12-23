@@ -3,6 +3,12 @@
 }
 
 .cartBtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
   padding: 8px 16px;
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
@@ -14,6 +20,33 @@
 
 .cartBtn:hover {
   border-color: var(--accent-primary);
+}
+
+.cartBadge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #e11d48;
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* Phones: icon-only cart (label hides, badge carries the count). */
+@media (max-width: 768px) {
+  .cartLabel {
+    display: none;
+  }
+
+  .cartBtn {
+    padding: 8px 10px;
+  }
 }
 
 .cartBtn.disabled {

@@ -18,6 +18,8 @@ import dynamic from 'next/dynamic'
 import { MapContainer, Popup } from '@/components/LeafletComponents'
 import ThemedTileLayer from '@/components/ThemedTileLayer'
 import EntityMarker from '@/components/EntityMarker'
+import MapControls from '@/components/MapControls'
+import NavigateButton from '@/components/NavigateButton'
 
 const QRCodeModal = dynamic(() => import('@/components/QRCodeModal').then(mod => mod.QRCodeModal), { ssr: false })
 
@@ -58,6 +60,7 @@ export default function EventsPage() {
   const [currentMonth, setCurrentMonth] = useState(new Date())
   const [qrOpen, setQrOpen] = useState<string | null>(null)
   const mapRef = useRef<L.Map | null>(null)
+  const mapWrapRef = useRef<HTMLDivElement | null>(null)
   const { location: passportLocation } = usePassportLocation()
 
   const geocodeZipCode = useCallback(async () => {
@@ -484,8 +487,9 @@ export default function EventsPage() {
                 </Button>
                 <span className={styles.fullMapCount}>{eventsWithCoords.length} events on map</span>
               </div>
-              <div style={{ height: '600px', borderRadius: '12px', overflow: 'hidden', border: '1px solid var(--border-color)', marginBottom: '24px', position: 'relative', zIndex: 1 }}>
-                <MapContainer center={center} zoom={zoom} style={{ height: '100%', width: '100%' }} ref={mapRef}>
+              <div ref={mapWrapRef} style={{ height: 'min(600px, 52dvh)', borderRadius: '12px', overflow: 'hidden', border: '1px solid var(--border-color)', marginBottom: '24px', position: 'relative', zIndex: 1 }}>
+                <MapContainer center={center} zoom={zoom} style={{ height: '100%', width: '100%' }} ref={mapRef} zoomControl={false}>
+                  <MapControls mapRef={mapRef} containerRef={mapWrapRef} />
                   <ThemedTileLayer />
                   {eventsWithCoords.map(event => (
                     <EntityMarker key={event.id} type="EVENT" position={[event.latitude!, event.longitude!]}>
@@ -510,6 +514,10 @@ export default function EventsPage() {
                               )
                             ) : (<Badge variant="warning">Event Full</Badge>)}
                             <Link href={`/events/${event.id}`} className={styles.popupLink}>View Details →</Link>
+                            <NavigateButton
+                              destination={{ lat: event.latitude!, lng: event.longitude! }}
+                              style={{ minHeight: 40, padding: '0 12px', borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-secondary)', color: 'inherit', cursor: 'pointer', fontSize: '0.82rem' }}
+                            />
                           </div>
                         </div>
                       </Popup>

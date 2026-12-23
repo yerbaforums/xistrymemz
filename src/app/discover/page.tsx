@@ -13,6 +13,8 @@ import Loading from '@/components/Loading'
 import { EmptyState } from '@/components/EmptyState'
 import ConstellationExplorer from '@/components/ConstellationExplorer'
 import { MapContainer, TileLayer, Marker, Popup } from '@/components/LeafletComponents'
+import MapControls from '@/components/MapControls'
+import NavigateButton from '@/components/NavigateButton'
 import EntityMarker from '@/components/EntityMarker'
 import { getEntityIcon, getEntityColor } from '@/lib/entity-icons'
 import { usePassportLocation } from '@/hooks/usePassportLocation'
@@ -141,6 +143,7 @@ export default function DiscoverPage() {
   const [selectedId] = useState<string | null>(null)
   const [L, setL] = useState<typeof import('leaflet') | null>(null)
   const mapRef = useRef<LeafletMap | null>(null)
+  const mapWrapRef = useRef<HTMLDivElement | null>(null)
 
   const fetchResults = useCallback(async (p = 1, append = false) => {
     setLoading(true)
@@ -288,6 +291,11 @@ export default function DiscoverPage() {
     return days
   }
 
+  const destinationItem =
+    sortedResults.find(r => r.id === hoveredId && r.latitude != null && r.longitude != null) ||
+    sortedResults.find(r => r.id === selectedId && r.latitude != null && r.longitude != null) ||
+    null
+
   return (
     <div className={styles.page}>
       <Breadcrumbs items={[
@@ -321,18 +329,25 @@ export default function DiscoverPage() {
           onKeyDown={e => e.key === 'Enter' && fetchResults(1, false)}
         />
         <button className={styles.searchBtn} onClick={() => fetchResults(1, false)} aria-label="Search">🔍</button>
-        <select className={styles.sortSelect} value={sortBy} onChange={e => setSortBy(e.target.value)} aria-label="Sort results">
-          <option value="newest">🕐 Newest</option>
-          <option value="popular">🔥 Most Popular</option>
-          <option value="nearest">📍 Nearest</option>
-        </select>
-        {(typeFilter === '' || typeFilter === 'EVENT') && (
-          <select className={styles.sortSelect} value={eventTime} onChange={e => setEventTime(e.target.value)} aria-label="Event dates">
-            <option value="upcoming">📅 Upcoming events</option>
-            <option value="past">📜 Past events</option>
-            <option value="all">🗓️ All dates</option>
-          </select>
-        )}
+        <details className={styles.filtersDetails}>
+          <summary className={styles.filtersSummary}>
+            ⚙️ Filters{(sortBy !== 'newest' ? 1 : 0) + (eventTime !== 'upcoming' ? 1 : 0) > 0 ? ` (${(sortBy !== 'newest' ? 1 : 0) + (eventTime !== 'upcoming' ? 1 : 0)})` : ''}
+          </summary>
+          <div className={styles.filtersBody}>
+            <select className={styles.sortSelect} value={sortBy} onChange={e => setSortBy(e.target.value)} aria-label="Sort results">
+              <option value="newest">🕐 Newest</option>
+              <option value="popular">🔥 Most Popular</option>
+              <option value="nearest">📍 Nearest</option>
+            </select>
+            {(typeFilter === '' || typeFilter === 'EVENT') && (
+              <select className={styles.sortSelect} value={eventTime} onChange={e => setEventTime(e.target.value)} aria-label="Event dates">
+                <option value="upcoming">📅 Upcoming events</option>
+                <option value="past">📜 Past events</option>
+                <option value="all">🗓️ All dates</option>
+              </select>
+            )}
+          </div>
+        </details>
         <div className={styles.viewToggle}>
           <Button variant="ghost" className={`${styles.viewBtn} ${mapVisible ? styles.viewBtnActive : ''}`} onClick={() => { setMapVisible(v => !v); setConstellationVisible(false) }}>
             {mapVisible ? '🙈' : '🗺️'} {mapVisible ? 'Hide Map' : 'Map'}
@@ -388,8 +403,14 @@ export default function DiscoverPage() {
       {!constellationVisible && loading && <Loading size="medium" message="Searching..." />}
 
       {!constellationVisible && !loading && mapVisible && (
-        <div className={styles.mapContainer}>
-          <MapContainer ref={mapRef} center={mapCenter} zoom={4} className={styles.map} scrollWheelZoom={true}>
+        <div className={styles.mapContainer} ref={mapWrapRef} style={{ position: 'relative' }}>
+          <MapContainer ref={mapRef} center={mapCenter} zoom={4} className={styles.map} scrollWheelZoom={true} zoomControl={false}>
+            <MapControls
+              mapRef={mapRef}
+              containerRef={mapWrapRef}
+              destination={destinationItem ? { lat: destinationItem.latitude!, lng: destinationItem.longitude!, title: destinationItem.title } : null}
+              fallbackOrigin={homeCoords ? { lat: homeCoords[0], lng: homeCoords[1] } : null}
+            />
             <TileLayer
               attribution={mode === 'dark' ? '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>' : '&copy; <a href="https://openstreetmap.org">OSM</a>'}
               url={mode === 'dark' ? cartoDarkTileUrl() : OSM_TILE_URL}
@@ -427,6 +448,10 @@ export default function DiscoverPage() {
                       r.type === 'SCHOOL' ? `/school/${r.id}` :
                       r.type === 'MEMBER' ? `/profile/${r.userId}` : '#'
                     } className={styles.popupLink}>View Details →</Link>
+                    <NavigateButton
+                      destination={{ lat: r.latitude!, lng: r.longitude! }}
+                      style={{ marginTop: 6, width: '100%', minHeight: 40, borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-secondary)', color: 'inherit', cursor: 'pointer', fontSize: '0.85rem' }}
+                    />
                   </div>
                 </Popup>
               </EntityMarker>

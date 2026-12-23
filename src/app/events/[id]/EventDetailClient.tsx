@@ -29,6 +29,7 @@ import TicketPaymentModal from '@/components/TicketPaymentModal'
 import TicketQRModal from '@/components/TicketQRModal'
 import TicketScanModal from '@/components/TicketScanModal'
 import AddToCalendar from '@/components/AddToCalendar'
+import NavigateButton from '@/components/NavigateButton'
 import PinToBoardButton from '@/components/PinToBoardButton'
 import Skeleton from '@/components/Skeleton'
 import Loading from '@/components/Loading'
@@ -797,6 +798,12 @@ function EventDetailContent() {
                   startTime: event.eventDate!,
                   endTime: event.endDate || event.eventDate!,
                 }} label="Add to Calendar" />
+              )}
+              {event.latitude != null && event.longitude != null && (
+                <NavigateButton
+                  destination={{ lat: event.latitude, lng: event.longitude }}
+                  style={{ minHeight: 40, padding: '0 14px', borderRadius: 8, border: '1px solid var(--border-color)', background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: '0.85rem' }}
+                />
               )}
               {event.eventDate && userId && (
                 <Button

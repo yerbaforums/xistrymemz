@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
+import type { Map as LeafletMap } from 'leaflet'
 import Link from 'next/link'
 import IpfsImage from '@/components/IpfsImage'
 import { useSession } from 'next-auth/react'
@@ -19,6 +20,8 @@ import { humanizeEnum } from '@/lib/utils'
 import { MapContainer, Popup } from '@/components/LeafletComponents'
 import ThemedTileLayer from '@/components/ThemedTileLayer'
 import EntityMarker from '@/components/EntityMarker'
+import MapControls from '@/components/MapControls'
+import NavigateButton from '@/components/NavigateButton'
 import type { IndexItem } from '@/components/AlphabeticalIndex'
 
 interface DirItem {
@@ -95,6 +98,8 @@ export default function DirectoryPage() {
   const [nearMe, setNearMe] = useState(false)
   const [view, setView] = useState<'list' | 'map' | 'calendar'>('list')
   const [mapReady, setMapReady] = useState(false)
+  const mapRef = useRef<LeafletMap | null>(null)
+  const mapWrapRef = useRef<HTMLDivElement | null>(null)
   // Live presence: userIds currently broadcasting (for member-card dots).
   const [liveIds, setLiveIds] = useState<Set<string>>(new Set())
   useEffect(() => {
@@ -318,6 +323,13 @@ export default function DirectoryPage() {
       ? [geoItems[0].latitude!, geoItems[0].longitude!]
       : [20, 0]
 
+  // Fly on view-open / center change instead of remounting the map (remount lost pan/zoom on every results change).
+  useEffect(() => {
+    if (view !== 'map') return
+    mapRef.current?.setView(mapCenter, passportLat != null || geoItems.length > 0 ? 5 : 2, { animate: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, mapCenter[0], mapCenter[1]])
+
   // Calendar view: events in the current result set by month.
   const calEvents = useMemo(
     () => sortedItems.filter(i => i.type === 'event' && i.createdAt),
@@ -509,13 +521,20 @@ export default function DirectoryPage() {
           {geoItems.length === 0 ? (
             <EmptyState icon="🗺️" title="Nothing mappable here" description="These results have no locations yet — switch back to the list." />
           ) : (
-            <div style={{ height: 440, borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border-color)' }}>
+            <div ref={mapWrapRef} style={{ height: 'min(560px, 52dvh)', borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border-color)', position: 'relative' }}>
               <MapContainer
-                key={`${mapCenter[0]},${mapCenter[1]},${geoItems.length}`}
+                ref={mapRef}
                 center={mapCenter}
                 zoom={passportLat != null || geoItems.length > 0 ? 5 : 2}
+                zoomControl={false}
                 style={{ height: '100%', width: '100%' }}
               >
+                <MapControls
+                  mapRef={mapRef}
+                  containerRef={mapWrapRef}
+                  fallbackOrigin={!passportHidden && passportLat != null && passportLng != null ? { lat: passportLat, lng: passportLng } : null}
+                  resetView={() => mapRef.current?.flyTo(mapCenter, passportLat != null || geoItems.length > 0 ? 5 : 2, { duration: 0.8 })}
+                />
                 <ThemedTileLayer />
                 {passportLat != null && passportLng != null && !passportHidden && (
                   <EntityMarker type="MEMBER" highlighted position={[passportLat, passportLng]}>
@@ -532,6 +551,10 @@ export default function DirectoryPage() {
                       <Link href={item.url} style={{ fontWeight: 600 }}>{item.title}</Link>
                       <br />
                       <span style={{ fontSize: '0.75rem' }}>{TYPE_ICONS[item.type]} {humanizeEnum(item.type)}{item.location ? ` · ${item.location}` : ''}</span>
+                      <NavigateButton
+                        destination={{ lat: item.latitude!, lng: item.longitude! }}
+                        style={{ marginTop: 6, width: '100%', minHeight: 40, borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-secondary)', color: 'inherit', cursor: 'pointer', fontSize: '0.82rem' }}
+                      />
                     </Popup>
                   </EntityMarker>
                 ))}

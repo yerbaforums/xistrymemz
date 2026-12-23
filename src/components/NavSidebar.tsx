@@ -64,12 +64,12 @@ export default function NavSidebar() {
   }, [openGroups, groupsLoaded])
 
   const toggleGroup = (key: string) => {
-    setOpenGroups(prev => ({ ...prev, [key]: !(prev[key] ?? true) }))
+    setOpenGroups(prev => ({ ...prev, [key]: !(prev[key] ?? false) }))
   }
 
   const isGroupOpen = (key: string, hrefs: string[]) => {
     if (pathname && hrefs.some(h => pathname === h || pathname?.startsWith(h + '/'))) return true
-    return openGroups[key] ?? true
+    return openGroups[key] ?? false
   }
 
   useEffect(() => {

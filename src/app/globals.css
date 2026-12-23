@@ -410,6 +410,16 @@ a:focus-visible {
   max-width: 800px;
 }
 
+/* Expanded-map fallback for browsers without element fullscreen (e.g. iPhone Safari). */
+.map-expanded-fallback {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  z-index: 1200 !important;
+  background: var(--bg-primary);
+}
+
 /* Phones: 16px form controls prevent iOS focus zoom; reclaim modal padding. */
 @media (max-width: 768px) {
   input,

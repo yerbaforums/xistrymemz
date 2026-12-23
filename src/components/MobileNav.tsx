@@ -194,18 +194,16 @@ export default function MobileNav({ open, onClose, isAdmin, isAuthenticated, ses
       {/* Language */}
       <div className={styles.mobileSection}>
         <div className={styles.mobileSectionTitle}>Language</div>
-        <div className={styles.mobileLangRow}>
+        <select
+          aria-label="Language"
+          value={currentLocale}
+          onChange={e => { const code = e.target.value; onClose(); router.push(code === 'en' ? '/' : `/${code}`) }}
+          style={{ width: '100%', minHeight: 44, borderRadius: 10, border: '1px solid var(--border-color)', background: 'var(--bg-secondary)', color: 'var(--text-primary)', padding: '0 10px', fontSize: '0.9rem' }}
+        >
           {LOCALES.map(l => (
-            <Link
-              key={l.code}
-              href={l.code === 'en' ? '/' : `/${l.code}`}
-              className={`${styles.mobileLangLink} ${l.code === currentLocale ? styles.mobileLangActive : ''}`}
-              onClick={onClose}
-            >
-              {l.label}
-            </Link>
+            <option key={l.code} value={l.code}>{l.label}</option>
           ))}
-        </div>
+        </select>
         <button
           className={styles.mobileLangRequest}
           onClick={() => { onClose(); setLangReqOpen(true) }}

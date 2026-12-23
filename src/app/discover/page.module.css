@@ -187,6 +187,61 @@
   border-color: var(--accent-primary);
 }
 
+/* Secondary filters collapse behind a disclosure on small screens only. */
+.filtersSummary {
+  display: none;
+}
+
+.filtersBody {
+  display: contents;
+}
+
+@media (max-width: 768px) {
+  .filtersSummary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+    flex-shrink: 0;
+  }
+
+  .filtersSummary::-webkit-details-marker {
+    display: none;
+  }
+
+  .filtersBody {
+    display: none;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
+  }
+
+  .filtersDetails[open] .filtersBody {
+    display: flex;
+  }
+
+  .filtersDetails[open] {
+    flex-basis: 100%;
+  }
+
+  .sortSelect {
+    min-height: 44px;
+  }
+
+  .typePill,
+  .intentPill {
+    min-height: 44px;
+  }
+}
+
 .hashtagInput:focus {
   outline: none;
   border-color: var(--accent-primary);
@@ -229,7 +284,7 @@
 }
 
 .mapContainer {
-  height: 600px;
+  height: min(600px, 52dvh);
   border-radius: var(--radius-lg);
   overflow: hidden;
   border: 1px solid var(--border-color);
@@ -545,7 +600,7 @@
     grid-template-columns: 1fr;
   }
   .mapContainer {
-    height: 400px;
+    height: 52dvh;
   }
   .cardDesc {
     font-size: 0.85rem;

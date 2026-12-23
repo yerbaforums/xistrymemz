@@ -17,9 +17,12 @@ export default function CartButton() {
         className={`${styles.cartBtn} ${!settings.enableCheckout ? styles.disabled : ''}`} 
         onClick={() => settings.enableCheckout && setOpen(!open)}
         disabled={!settings.enableCheckout}
-        title={!settings.enableCheckout ? 'Checkout coming soon' : undefined}
+        title={!settings.enableCheckout ? 'Checkout coming soon' : `Cart, ${count} item${count === 1 ? '' : 's'}`}
+        aria-label={`Cart, ${count} item${count === 1 ? '' : 's'}`}
       >
-        🛒 Cart ({count})
+        <span aria-hidden="true">🛒</span>
+        <span className={styles.cartLabel}> Cart ({count})</span>
+        {count > 0 && <span className={styles.cartBadge} aria-hidden="true">{count > 99 ? '99+' : count}</span>}
       </button>
       {open && (
         <div className={styles.dropdown}>
