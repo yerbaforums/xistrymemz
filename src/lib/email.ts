@@ -203,3 +203,37 @@ export async function sendBookingRequestEmail(email: string, details: BookingReq
     html: wrapHtml(body),
   })
 }
+
+export interface NotificationEmailDetails {
+  title: string
+  message: string
+  link?: string | null
+}
+
+/** Generic in-app notification mirrored to email (orders, etc.). No-ops when Resend is unconfigured. */
+export async function sendNotificationEmail(email: string, details: NotificationEmailDetails): Promise<void> {
+  const client = getResend()
+  if (!client) return
+  const safeTitle = details.title.replace(/[\r\n]+/g, ' ').slice(0, 120)
+  const targetUrl = details.link ? `${BASE_URL}${details.link.startsWith('/') ? details.link : `/${details.link}`}` : BASE_URL
+  const body = `
+    <h2 style="color:#00d9ff;font-size:20px;margin:0 0 16px">🔔 ${esc(safeTitle)}</h2>
+    <p style="margin:0 0 24px">${esc(details.message)}</p>
+    <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 24px">
+      <tr>
+        <td align="center" style="background:#00d9ff;border-radius:8px;padding:14px 32px">
+          <a href="${targetUrl}" style="color:#0d0d0d;text-decoration:none;font-weight:600;font-size:15px;display:inline-block">
+            Open in XistrYmemZ
+          </a>
+        </td>
+      </tr>
+    </table>
+    <p style="margin:0;font-size:13px;color:#888">Manage email alerts anytime in <a href="${BASE_URL}/settings/notifications" style="color:#00d9ff">Settings → Notifications</a>.</p>
+  `
+  await client.emails.send({
+    from: `${APP_NAME} <${FROM_EMAIL}>`,
+    to: email,
+    subject: `${APP_NAME}: ${safeTitle}`,
+    html: wrapHtml(body),
+  })
+}

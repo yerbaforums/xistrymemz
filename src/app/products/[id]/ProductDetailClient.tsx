@@ -212,6 +212,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   const [showMessageModal, setShowMessageModal] = useState(false)
   const [messageContent, setMessageContent] = useState('')
   const [messageSending, setMessageSending] = useState(false)
+  const [messageSent, setMessageSent] = useState(false)
   const [mapExpanded, setMapExpanded] = useState(false)
 
   // Effective location: listings opted into "travels with me" sit at the
@@ -608,7 +609,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
       })
       if (res.ok) {
         success('Message sent!')
-        setShowMessageModal(false)
+        setMessageSent(true)
         setMessageContent('')
       } else {
         error('Failed to send message')
@@ -971,7 +972,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                   <Button
                     className={styles.messageBtn}
                     variant="secondary"
-                    onClick={() => setShowMessageModal(true)}
+                    onClick={() => { setMessageSent(false); setShowMessageModal(true) }}
                   >
                     ✉️ Message Seller
                   </Button>
@@ -1496,9 +1497,24 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
       )}
 
       {showMessageModal && product && (
-        <div className="modal-overlay" onClick={() => { setShowMessageModal(false); setMessageContent('') }}>
+        <div className="modal-overlay" onClick={() => { setShowMessageModal(false); setMessageContent(''); setMessageSent(false) }}>
           <div className="modal" onClick={e => e.stopPropagation()}>
             <h2>✉️ Message to {product.user.name || 'Seller'}</h2>
+            {messageSent ? (
+              <div style={{ textAlign: 'center', padding: '8px 0 4px' }}>
+                <div style={{ fontSize: '2rem' }} aria-hidden="true">✅</div>
+                <p style={{ margin: '8px 0 16px' }}>Sent! {product.user.name || 'The seller'} will reply in your messages.</p>
+                <div className={styles.modalActions} style={{ justifyContent: 'center' }}>
+                  <Button type="button" variant="ghost" onClick={() => { setShowMessageModal(false); setMessageSent(false) }}>
+                    Close
+                  </Button>
+                  <Link href={`/dashboard/messages?user=${product.user.id}`} className="btn-primary" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 16px', borderRadius: 8 }}>
+                    Open conversation →
+                  </Link>
+                </div>
+              </div>
+            ) : (
+            <>
             <div className="form-group">
               <textarea
                 value={messageContent}
@@ -1525,6 +1541,8 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                 {messageSending ? 'Sending...' : 'Send Message'}
               </Button>
             </div>
+            </>
+            )}
           </div>
         </div>
       )}

@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma'
-import { shouldNotify, shouldPush, getUserPreferences } from '@/services/preferenceService'
+import { shouldNotify, shouldPush, shouldEmail, getUserPreferences } from '@/services/preferenceService'
 import { sendPushToUser } from '@/lib/push'
+import { sendNotificationEmail } from '@/lib/email'
 import { sseManager } from '@/lib/sse'
 
 type NotificationType = 'CONNECTION_REQUEST' | 'CONNECTION_ACCEPTED' | 'NEW_MESSAGE'
@@ -28,6 +29,55 @@ export async function createNotification(params: {
   const enabled = await shouldNotify(params.userId, params.type)
   if (!enabled) return null
 
+  const prefs = await getUserPreferences(params.userId)
+  const hidePreview = prefs.privacy?.hidePushPreview === true
+  const inAppEnabled = prefs.delivery?.in_app !== false
+
+  const deliverPush = () => {
+    void (async () => {
+      if (!(await shouldPush(params.userId))) return
+      await sendPushToUser(params.userId, hidePreview
+        ? {
+            title: 'XistrYmemZ',
+            body: 'You have a new notification.',
+            url: params.link || '/notifications',
+            tag: params.type,
+          }
+        : {
+            title: params.title ?? params.type,
+            body: params.message,
+            url: params.link || '/notifications',
+            tag: params.type,
+          })
+    })().catch(() => {})
+  }
+
+  const maybeEmail = () => {
+    if (params.type !== 'ORDER_CREATED' && params.type !== 'ORDER_UPDATE') return
+    void (async () => {
+      if (!(await shouldEmail(params.userId, params.type))) return
+      const user = await prisma.user.findUnique({ where: { id: params.userId }, select: { email: true } })
+      if (user?.email) {
+        await sendNotificationEmail(user.email, {
+          title: params.title ?? params.type,
+          message: params.message,
+          link: params.link,
+        })
+      }
+    })().catch(() => {})
+  }
+
+  if (!inAppEnabled) {
+    // In-App delivery off: no DB row (nothing to list/mark read), but push,
+    // SSE refresh signals, and order emails still flow per their own toggles.
+    try {
+      sseManager.emit(params.userId, JSON.stringify({ type: params.type === 'NEW_MESSAGE' ? 'message' : 'notification' }))
+    } catch { /* SSE is progressive enhancement */ }
+    deliverPush()
+    maybeEmail()
+    return null
+  }
+
   const notification = await prisma.notification.create({
     data: {
       type: params.type,
@@ -54,26 +104,9 @@ export async function createNotification(params: {
     }))
   } catch { /* SSE is progressive enhancement */ }
 
-  // Best-effort Web Push fan-out — never block or fail notification creation.
-  try {
-    if (await shouldPush(params.userId)) {
-      const prefs = await getUserPreferences(params.userId)
-      const hidePreview = prefs.privacy?.hidePushPreview === true
-      void sendPushToUser(params.userId, hidePreview
-        ? {
-            title: 'XistrYmemZ',
-            body: 'You have a new notification.',
-            url: params.link || '/notifications',
-            tag: params.type,
-          }
-        : {
-            title: params.title ?? params.type,
-            body: params.message,
-            url: params.link || '/notifications',
-            tag: params.type,
-          }).catch(() => {})
-    }
-  } catch { /* push is progressive enhancement */ }
+  // Best-effort Web Push + order email fan-out — never block/fail creation.
+  deliverPush()
+  maybeEmail()
 
   return notification
 }

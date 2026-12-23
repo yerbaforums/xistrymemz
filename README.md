@@ -39,13 +39,15 @@ algorithmic feed.
 | **Social** | Chronological feed, hashtag discovery, quote-posts, author tips, connections, messaging, notifications, saved items |
 | **School & blogs** | Courses, lessons, paid tiers, subscriptions; long-form writing |
 | **Media** | Podcasts with per-show RSS, photos, P2P video/audio rooms, link embeds |
+| **Maps & navigation** | Leaflet/OpenStreetMap everywhere — locate, live follow, expandable full-screen maps, in-app directions with route preview, next-step banner and voice guidance (OSRM; no external map providers) |
 | **Operations** | Bookings, appointments, trips planner (custom stops on a map), events with QR ticketing, courier deals, CSV export |
 | **Dashboard** | Per-member hub: overview gauges, action queue, saved items, a deals pipeline with search/filter/sort and pipeline value, a planner with status & past filters |
 | **Admin** | First-party analytics (referrers, countries, top pages, date ranges, CSV export), durable IPFS backups, moderation (reports), badges, invite codes, subscribers & user management |
 
-Also: 16 locales, PWA/offline shell, sitemap + structured SEO, privacy-first
-first-party analytics, i18n via `next-intl`, ActivityPub endpoints (wiring
-in progress).
+Also: 16 locales, installable PWA with Web Push and an offline outbox,
+sitemap + structured SEO, privacy-first first-party analytics, i18n via
+`next-intl`, and ActivityPub federation (WebFinger/NodeInfo discovery and a
+signature-verified inbox are live; outbound post federation is next).
 
 ## How it's structured
 
@@ -101,14 +103,16 @@ flowchart TB
 ```
 src/
 ├── app/          # Pages, API routes, admin, cron
-├── components/   # Shared UI (filters, modals, pickers)
+├── components/   # Shared UI (filters, modals, pickers, maps)
 ├── hooks/        # useVideoChat (WebRTC + screen share), …
-├── lib/          # constants, auth, ipfs, media, i18n routing
-├── services/     # backupService (dumps, encryption, IPFS)
+├── lib/          # constants, auth, ipfs, media, routing, i18n routing
+├── services/     # backupService (dumps, encryption, IPFS), notifications
 ├── i18n/         # locale routing + message loading
-prisma/           # schema.prisma
-public/           # crypto-logos, PWA manifest
-scripts/          # decrypt-backup.mjs (offline restore)
+prisma/           # schema.prisma + migrations
+protocol/         # PolySocial protocol specification (decentralization roadmap)
+__tests__/        # Jest suites (components + live-server API tests)
+public/           # crypto-logos, PWA manifest + service worker
+scripts/          # decrypt-backup.mjs (offline restore), backfills
 ```
 
 ## Running it locally
@@ -157,7 +161,12 @@ holds placeholders only, never real secrets. Only `DATABASE_URL` and
 | `RESEND_API_KEY` | | Transactional email (notifications, verification) | (empty) |
 | `EMAIL_FROM` | | Sender address for emails | `noreply@xistrymemz.xyz` |
 | `DEEPL_API_KEY` | | Machine translation for missing locales | (empty) |
-| `CRON_SECRET` | | Bearer token authorizing `/api/cron/*` routes | (empty) |
+| `CRON_SECRET` | | Bearer token authorizing `/api/cron/*` routes — set this in production | (empty) |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` + `VAPID_PUBLIC_KEY` | | Web Push (self-hosted, no third party) — same public key in both; generate with `npx web-push generate-vapid-keys` | (empty) |
+| `VAPID_PRIVATE_KEY` | | Web Push private key (server-only secret) | (empty) |
+| `VAPID_SUBJECT` | | Push sender identity | `mailto:noreply@xistrymemz.xyz` |
+| `NEXT_PUBLIC_ROUTING_API_URL` | | Optional OSRM-compatible routing server override for in-app directions (same `/route/v1/driving/…` layout) | public OSRM demo endpoints |
+| `NEXT_PUBLIC_CARTO_KEY` | | Free CARTO basemaps key appended to dark-mode tile URLs (restrict to your production referrers) | (empty) |
 | `NEXT_PUBLIC_MAX_VIDEO_DURATION_SEC` | | Cap on uploaded video, in seconds | `900` (15 min) |
 
 ### Backups

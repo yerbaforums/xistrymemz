@@ -1026,6 +1026,13 @@
 }
 
 /* Responsive */
+/* Tablet widths: the sidebar page-search covers discovery; free the header. */
+@media (max-width: 1100px) {
+  .searchContainer {
+    display: none;
+  }
+}
+
 @media (min-width: 769px) {
   .mobileNav,
   .overlay {

@@ -1,0 +1,38 @@
+name: Bug report
+description: Something isn't working as expected
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: A clear description of the bug, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Exact steps, starting from the page you were on.
+      placeholder: |
+        1. Go to …
+        2. Tap/click …
+        3. See …
+    validations:
+      required: true
+  - type: input
+    id: route
+    attributes:
+      label: Page / route
+      placeholder: e.g. /events/abc123, /dashboard/messages
+  - type: input
+    id: device
+    attributes:
+      label: Device & browser
+      placeholder: e.g. Moto G 5G (2022), Android Chrome / installed PWA; or desktop Chrome, Linux
+  - type: textarea
+    id: media
+    attributes:
+      label: Screenshots or recording
+      description: Optional but very helpful for UI bugs.

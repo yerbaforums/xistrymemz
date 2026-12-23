@@ -16,6 +16,7 @@ import FeedPrefsManager from "@/components/FeedPrefsManager";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import InstallPrompt from "@/components/InstallPrompt";
 import UpdatePrompt from "@/components/UpdatePrompt";
+import PushPrompt from "@/components/PushPrompt";
 import LocaleProvider from "@/components/LocaleProvider";
 import { WebSiteLD, OrganizationLD } from "@/components/JSONLD";
 import { Analytics } from "@vercel/analytics/next";
@@ -128,6 +129,7 @@ export default async function RootLayout({
                   <BackToTop />
                 </AppShell>
                 <BottomNav />
+                <PushPrompt />
                 <Footer />
               </QuickCreateProvider>
             </SiteSettingsProvider>

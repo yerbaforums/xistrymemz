@@ -1,6 +1,9 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import Link from 'next/link'
+import { useSession } from 'next-auth/react'
+import { useQuickCreate } from '@/components/QuickCreateModal'
 import styles from './page.module.css'
 import HomeMap from '@/components/HomeMap'
 import HeroSection from '@/components/home/HeroSection'
@@ -36,6 +39,11 @@ function useCountUp(target: PlatformStats): PlatformStats {
 
   useEffect(() => {
     if (target.members === 0) { setCurrent(ZERO_STATS); return }
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      setCurrent(target)
+      prevTarget.current = target
+      return
+    }
 
     const startTime = performance.now()
     const duration = 1400
@@ -65,6 +73,8 @@ function useCountUp(target: PlatformStats): PlatformStats {
 }
 
 export default function Home() {
+  const { data: session } = useSession()
+  const quickCreate = useQuickCreate()
   const [stats, setStats] = useState<PlatformStats>(ZERO_STATS)
   const [shops, setShops] = useState<FeaturedShop[]>([])
   const [products, setProducts] = useState<FeaturedProduct[]>([])
@@ -116,7 +126,15 @@ export default function Home() {
   return (
     <div className={`${styles.landing} page-enter`}>
       <HeroSection />
-      <StatsSection stats={animatedStats} />
+      {session?.user && (
+        <nav aria-label="Your shortcuts" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center', padding: '0 16px 8px' }}>
+          <Link href="/dashboard/feed" className="btn-secondary" style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center', padding: '0 16px', borderRadius: 999, textDecoration: 'none' }}>📡 Feed</Link>
+          <Link href="/dashboard/calendar" className="btn-secondary" style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center', padding: '0 16px', borderRadius: 999, textDecoration: 'none' }}>🗓️ Planner</Link>
+          <Link href="/dashboard/messages" className="btn-secondary" style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center', padding: '0 16px', borderRadius: 999, textDecoration: 'none' }}>💬 Messages</Link>
+          <button type="button" onClick={() => quickCreate.open()} className="btn-primary" style={{ minHeight: 44, padding: '0 16px', borderRadius: 999 }}>＋ Create</button>
+        </nav>
+      )}
+      {stats.members >= 10 && <StatsSection stats={animatedStats} />}
       <StartHereSection />
       <PulseSection
         shops={shops}
@@ -138,12 +156,12 @@ export default function Home() {
         loadingPodcasts={pulseLoading}
         loadingServices={pulseLoading}
       />
+      <HomeMap />
       <HashtagSection tags={trendingTags} />
       <LiveRail />
       <StepsSection />
       <FeaturesSection />
       <PassportSection />
-      <HomeMap />
       <MemberSpotlightSection members={members} loading={pulseLoading} stats={animatedStats} />
       <CTASection memberCount={animatedStats.members} />
       <FeedbackSection />

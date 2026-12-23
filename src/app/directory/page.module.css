@@ -222,6 +222,15 @@
   margin: 0 auto;
 }
 
+/* Secondary filters collapse behind a disclosure on small screens only. */
+.filtersSummary {
+  display: none;
+}
+
+.filtersBody {
+  display: contents;
+}
+
 @media (max-width: 768px) {
   .page {
     padding: 16px 12px;
@@ -238,5 +247,45 @@
 
   .filterSelect {
     flex: 1;
+    min-height: 44px;
+  }
+
+  .tab {
+    min-height: 44px;
+  }
+
+  .filtersSummary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+    flex-shrink: 0;
+  }
+
+  .filtersSummary::-webkit-details-marker {
+    display: none;
+  }
+
+  .filtersBody {
+    display: none;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
+  }
+
+  .filtersDetails[open] .filtersBody {
+    display: flex;
+  }
+
+  .filtersDetails[open] {
+    flex-basis: 100%;
   }
 }

@@ -13,7 +13,8 @@ to shape it.
 4. **Docs & self-hosting** — Docker containerization, deployment guides,
    deeper `.env` coverage. The basics are covered: a commented `.env.example`
    plus an environment-variables table in the README.
-5. **ActivityPub federation** — endpoints exist, the logic is not wired.
+5. **ActivityPub federation** — discovery (WebFinger/NodeInfo) and the
+   signature-verified inbox are live; outbound post federation is next.
 6. **i18n parity** — 16 locales; several surfaces fall back to English.
 
 Start with anything labelled `good first issue`.

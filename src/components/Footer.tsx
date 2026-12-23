@@ -10,7 +10,7 @@ import { CRYPTO_LOGOS } from '@/lib/constants'
 import { fetchApi } from '@/lib/fetch-api'
 import { getCryptoPrices } from '@/lib/prices'
 
-const PACKAGE_VERSION = '0.8.0'
+const PACKAGE_VERSION = '0.9.0'
 const GIT_HASH = process.env.NEXT_PUBLIC_GIT_HASH || 'dev'
 
 interface DonationAddr {

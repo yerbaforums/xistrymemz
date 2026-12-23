@@ -431,15 +431,22 @@ export default function DirectoryPage() {
         <form className={styles.searchWrap} onSubmit={handleSearch}>
           <input aria-label="Search directory" className={styles.searchInput} placeholder={`Search ${activeSection.label.toLowerCase()}...`} value={search} onChange={e => setSearch(e.target.value)} />
         </form>
-        {typeCategories.length > 0 && (
-          <select aria-label="Filter by category" className={styles.filterSelect} value={activeCategory} onChange={e => setActiveCategory(e.target.value)}>
-            <option value="">All categories</option>
-            {typeCategories.map(c => { const d = displayCategory(c); return <option key={c} value={c}>{d.icon} {d.label}</option> })}
-          </select>
-        )}
-        <select aria-label="Sort directory" className={styles.filterSelect} value={sortBy} onChange={e => setSortBy(e.target.value)}>
-          {SORT_OPTIONS.map(o => <option key={o.key} value={o.key}>{o.icon} {o.label}</option>)}
-        </select>
+        <details className={styles.filtersDetails}>
+          <summary className={styles.filtersSummary}>
+            ⚙️ Filters{(activeCategory ? 1 : 0) + (sortBy !== 'title' ? 1 : 0) > 0 ? ` (${(activeCategory ? 1 : 0) + (sortBy !== 'title' ? 1 : 0)})` : ''}
+          </summary>
+          <div className={styles.filtersBody}>
+            {typeCategories.length > 0 && (
+              <select aria-label="Filter by category" className={styles.filterSelect} value={activeCategory} onChange={e => setActiveCategory(e.target.value)}>
+                <option value="">All categories</option>
+                {typeCategories.map(c => { const d = displayCategory(c); return <option key={c} value={c}>{d.icon} {d.label}</option> })}
+              </select>
+            )}
+            <select aria-label="Sort directory" className={styles.filterSelect} value={sortBy} onChange={e => setSortBy(e.target.value)}>
+              {SORT_OPTIONS.map(o => <option key={o.key} value={o.key}>{o.icon} {o.label}</option>)}
+            </select>
+          </div>
+        </details>
         {session?.user && (
           <button
             type="button"
