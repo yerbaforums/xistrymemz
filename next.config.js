@@ -6,6 +6,12 @@ const gitHash = (() => {
   try { return execSync('git rev-parse --short HEAD', { encoding: 'utf8', timeout: 2000 }).trim() } catch { return 'dev' }
 })()
 
+// In-app routing fetches OSRM servers; the browser enforces CSP connect-src,
+// so the public defaults (plus any self-hosted override origin) must be listed.
+const routingOrigin = (() => {
+  try { return process.env.NEXT_PUBLIC_ROUTING_API_URL ? new URL(process.env.NEXT_PUBLIC_ROUTING_API_URL).origin : '' } catch { return '' }
+})()
+
 const nextConfig = {
   env: {
     NEXT_PUBLIC_GIT_HASH: gitHash,
@@ -116,6 +122,7 @@ const nextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ['@prisma/client', 'prisma', 'geoip-lite'],
   experimental: {
+    agentUpgrade: 'security',
     optimizePackageImports: ['next-auth', 'leaflet', 'emoji-picker-react', 'html5-qrcode'],
   },
   async headers() {
@@ -145,7 +152,7 @@ const nextConfig = {
           },
           {
             key: 'Content-Security-Policy',
-            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; img-src 'self' https: data: blob:; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://api.coingecko.com https://nominatim.openstreetmap.org https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://ipfs.filebase.io https://gateway.pinata.cloud; frame-ancestors 'none'",
+            value: `default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; img-src 'self' https: data: blob:; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://router.project-osrm.org https://routing.openstreetmap.de ${routingOrigin ? routingOrigin + ' ' : ''}https://api.coingecko.com https://nominatim.openstreetmap.org https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://ipfs.filebase.io https://gateway.pinata.cloud; frame-ancestors 'none'`,
           },
           {
             key: 'Permissions-Policy',
