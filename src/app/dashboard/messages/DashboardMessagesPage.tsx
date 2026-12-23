@@ -2,7 +2,7 @@
 
 import { useSession } from 'next-auth/react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useEffect, useState, useRef, Suspense } from 'react'
+import { useEffect, useState, useRef, Suspense, Fragment } from 'react'
 import Link from 'next/link'
 import styles from '../../messages/messages.module.css'
 import { getUserProfileUrl } from '@/lib/utils'
@@ -11,6 +11,8 @@ import { SkeletonList } from '@/components/Skeleton'
 import Loading from '@/components/Loading'
 import { EmptyState } from '@/components/EmptyState'
 import Avatar from '@/components/Avatar'
+import { useNotificationSSE } from '@/hooks/useNotificationSSE'
+import { queuedFetch } from '@/lib/offlineQueue'
 
 import InboxView from '@/components/InboxView'
 
@@ -27,6 +29,9 @@ interface Message {
   receiverId: string
   content: string
   createdAt: string
+  read?: boolean
+  /** Optimistic bubble waiting in the offline outbox (not yet on the server). */
+  queued?: boolean
   sender?: User
   receiver?: User
 }
@@ -51,6 +56,10 @@ function DashboardMessagesContent() {
   const [fetchError, setFetchError] = useState<string | null>(null)
   const [sendError, setSendError] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
+  const [convQuery, setConvQuery] = useState('')
+  const [peerTyping, setPeerTyping] = useState(false)
+  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const lastTypingSentRef = useRef(0)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
   const userParam = searchParams.get('user')
@@ -97,14 +106,37 @@ function DashboardMessagesContent() {
     }
   }, [selectedUser])
 
+  // Safety-net poll (SSE below handles the instant path): 30s, paused while hidden.
   useEffect(() => {
     if (!selectedUser) return
-    const interval = setInterval(() => {
+    const refresh = () => {
+      if (document.visibilityState === 'hidden') return
       fetchMessages(selectedUser.id)
       fetchConversations()
-    }, 10000)
-    return () => clearInterval(interval)
+    }
+    const interval = setInterval(refresh, 30000)
+    const onVisible = () => { if (document.visibilityState === 'visible') refresh() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
   }, [selectedUser])
+
+  // Instant updates: new messages/notifications arrive over the notification
+  // SSE stream; typing signals ride the same channel.
+  useNotificationSSE((event) => {
+    if (event.type === 'typing') {
+      setPeerTyping(true)
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current)
+      typingTimeoutRef.current = setTimeout(() => setPeerTyping(false), 4000)
+      return
+    }
+    if (event.type === 'message' || event.type === 'notification') {
+      void fetchConversations()
+      if (selectedUser) void fetchMessages(selectedUser.id)
+    }
+  })
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -145,7 +177,12 @@ function DashboardMessagesContent() {
       const res = await fetch(`/api/messages?user=${userId}`)
       if (res.ok) {
         const data = await res.json()
-        setMessages(data?.data?.messages || data?.messages || [])
+        const serverMessages: Message[] = data?.data?.messages || data?.messages || []
+        // Preserve still-queued offline bubbles the server doesn't know yet.
+        setMessages(prev => {
+          const queued = prev.filter(m => m.queued && !serverMessages.some(s => s.senderId === m.senderId && s.content === m.content))
+          return queued.length > 0 ? [...serverMessages, ...queued] : serverMessages
+        })
       } else {
         setFetchError('Failed to load messages')
       }
@@ -166,6 +203,7 @@ function DashboardMessagesContent() {
       receiverId: selectedUser.id,
       content,
       createdAt: new Date().toISOString(),
+      read: false,
     }
     setMessages(prev => [...prev, optimistic])
     setNewMessage('')
@@ -173,14 +211,14 @@ function DashboardMessagesContent() {
     setSending(true)
 
     try {
-      const res = await fetch('/api/messages', {
+      const res = await queuedFetch('/api/messages', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           receiverId: selectedUser.id,
           content
         })
-      })
+      }, { userId: session?.user?.id })
 
       if (res.ok) {
         fetchMessages(selectedUser.id)
@@ -191,9 +229,11 @@ function DashboardMessagesContent() {
         setSendError('Failed to send. Tap Send to retry.')
       }
     } catch {
-      setMessages(prev => prev.filter(m => m.id !== tempId))
-      setNewMessage(content)
-      setSendError('Failed to send. Check connection and retry.')
+      // queuedFetch already stored the request in the offline outbox when
+      // the network failed — keep the bubble marked queued instead of
+      // dropping the message on the floor.
+      setMessages(prev => prev.map(m => (m.id === tempId ? { ...m, queued: true } : m)))
+      setSendError('Offline — message queued and will send when you reconnect.')
     } finally {
       setSending(false)
     }
@@ -233,10 +273,18 @@ function DashboardMessagesContent() {
             <h2>Conversations</h2>
             <Link href="/community?ref=messages" className={styles.newMessageBtn}>+ Find People</Link>
           </div>
+          <input
+            type="search"
+            value={convQuery}
+            onChange={(e) => setConvQuery(e.target.value)}
+            placeholder="Search conversations…"
+            aria-label="Search conversations"
+            style={{ width: '100%', minHeight: 44, marginBottom: 8, borderRadius: 10, border: '1px solid var(--border-color)', background: 'var(--bg-secondary)', color: 'var(--text-primary)', padding: '0 12px', fontSize: '0.9rem' }}
+          />
 
           {conversations.length > 0 ? (
             <div className={styles.conversations}>
-              {conversations.map((conv) => (
+              {conversations.filter(conv => !convQuery.trim() || (conv.user.name || '').toLowerCase().includes(convQuery.trim().toLowerCase()) || conv.user.email.toLowerCase().includes(convQuery.trim().toLowerCase())).map((conv) => (
                 <button
                   key={conv.userId}
                   className={`${styles.conversationItem} ${selectedUser?.id === conv.userId ? styles.active : ''}`}
@@ -279,7 +327,7 @@ function DashboardMessagesContent() {
                   </div>
                   <div>
                     <h3>{selectedUser.name || 'Anonymous User'}</h3>
-                    <p>{selectedUser.email}</p>
+                    <p>{peerTyping ? <span style={{ color: 'var(--accent-primary)' }}>typing…</span> : selectedUser.email}</p>
                   </div>
                 </div>
                 <Link href={getUserProfileUrl(selectedUser)} className={styles.viewProfileBtn}>
@@ -301,26 +349,41 @@ function DashboardMessagesContent() {
               )}
 
               <div className={styles.messagesContainer}>
-                {messages.map((message) => {
+                {messages.map((message, idx) => {
                   const isOwn = message.senderId === session?.user?.id
+                  const dayKey = new Date(message.createdAt).toDateString()
+                  const prevDay = idx > 0 ? new Date(messages[idx - 1].createdAt).toDateString() : null
+                  const showDivider = dayKey !== prevDay
+                  const todayKey = new Date().toDateString()
+                  const yesterdayKey = new Date(Date.now() - 86400000).toDateString()
+                  const dividerLabel = dayKey === todayKey ? 'Today' : dayKey === yesterdayKey ? 'Yesterday' : new Date(message.createdAt).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
+                  const statusText = message.queued ? '⏳ queued' : isOwn ? (message.read ? '✓✓ Read' : '✓ Sent') : ''
                   return (
-                    <div
-                      key={message.id}
-                      className={`${styles.message} ${isOwn ? styles.own : styles.other}`}
-                    >
-                      {!isOwn && (
-                        <div className={styles.messageAvatar}>
-                          <Avatar src={message.sender?.image} name={message.sender?.name} size={24} />
+                    <Fragment key={message.id}>
+                      {showDivider && (
+                        <div style={{ textAlign: 'center', fontSize: '0.72rem', color: 'var(--text-secondary)', margin: '10px 0 4px' }}>
+                          {dividerLabel}
                         </div>
                       )}
-                      <div className={styles.messageBubble}>
-                        <p>{message.content}</p>
-                        <TranslateButton text={message.content} />
-                        <span className={styles.messageTime}>
-                          {new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </span>
+                      <div
+                        key={message.id}
+                        className={`${styles.message} ${isOwn ? styles.own : styles.other}`}
+                      >
+                        {!isOwn && (
+                          <div className={styles.messageAvatar}>
+                            <Avatar src={message.sender?.image} name={message.sender?.name} size={24} />
+                          </div>
+                        )}
+                        <div className={styles.messageBubble}>
+                          <p>{message.content}</p>
+                          <TranslateButton text={message.content} />
+                          <span className={styles.messageTime} title={message.queued ? 'Queued — will send when you reconnect' : isOwn ? (message.read ? 'Read' : 'Delivered') : undefined}>
+                            {new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            {isOwn && statusText ? ` · ${statusText}` : ''}
+                          </span>
+                        </div>
                       </div>
-                    </div>
+                    </Fragment>
                   )
                 })}
                 <div ref={messagesEndRef} />
@@ -334,7 +397,18 @@ function DashboardMessagesContent() {
                 <input
                   type="text"
                   value={newMessage}
-                  onChange={(e) => setNewMessage(e.target.value)}
+                  onChange={(e) => {
+                    setNewMessage(e.target.value)
+                    const now = Date.now()
+                    if (e.target.value.trim() && selectedUser && now - lastTypingSentRef.current > 3000) {
+                      lastTypingSentRef.current = now
+                      fetch('/api/messages/typing', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ receiverId: selectedUser.id }),
+                      }).catch(() => {})
+                    }
+                  }}
                   placeholder="Type a message..."
                   className={styles.messageInput}
                   aria-label="Type a message"

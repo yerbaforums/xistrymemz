@@ -30,6 +30,7 @@ import TicketQRModal from '@/components/TicketQRModal'
 import TicketScanModal from '@/components/TicketScanModal'
 import AddToCalendar from '@/components/AddToCalendar'
 import NavigateButton from '@/components/NavigateButton'
+import EventCountdown from '@/components/EventCountdown'
 import PinToBoardButton from '@/components/PinToBoardButton'
 import Skeleton from '@/components/Skeleton'
 import Loading from '@/components/Loading'
@@ -598,7 +599,17 @@ function EventDetailContent() {
                 </span>
               )}
             </div>
-            
+
+            {!event.isCancelled && (
+              <div style={{ marginBottom: 12 }}>
+                <EventCountdown
+                  variant="detail"
+                  start={event.isRescheduled && event.rescheduledTo ? event.rescheduledTo : event.eventDate}
+                  end={event.endDate}
+                />
+              </div>
+            )}
+
             {event.isCancelled && (
               <div style={{
                 padding: '12px 16px', background: '#fef2f2', border: '1px solid #fecaca',

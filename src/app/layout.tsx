@@ -15,6 +15,7 @@ import BottomNav from "@/components/BottomNav";
 import FeedPrefsManager from "@/components/FeedPrefsManager";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import InstallPrompt from "@/components/InstallPrompt";
+import UpdatePrompt from "@/components/UpdatePrompt";
 import LocaleProvider from "@/components/LocaleProvider";
 import { WebSiteLD, OrganizationLD } from "@/components/JSONLD";
 import { Analytics } from "@vercel/analytics/next";
@@ -110,6 +111,7 @@ export default async function RootLayout({
         <Analytics />
         <ServiceWorkerRegister />
         <InstallPrompt />
+        <UpdatePrompt />
         <LocaleProvider initialLocale={locale} initialMessages={messages}>
           <a href="#main-content" className="sr-only focus:not-sr-only">
             {messages.layout?.skipToContent || "Skip to main content"}

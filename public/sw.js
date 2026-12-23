@@ -1,5 +1,5 @@
 /* XistrYmemZ Service Worker — network-first data, cache-first static, offline shell, Web Push, background sync. */
-const CACHE_VERSION = 'xistry-v6';
+const CACHE_VERSION = 'xistry-v7';
 const STATIC_CACHE = CACHE_VERSION + '-static';
 const PAGE_CACHE = CACHE_VERSION + '-pages';
 const IMAGE_CACHE = CACHE_VERSION + '-images';
@@ -7,7 +7,8 @@ const IMAGE_CACHE = CACHE_VERSION + '-images';
 const PRECACHE_URLS = ['/', '/manifest.json', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon-512-maskable.png', '/icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {
-  self.skipWaiting();
+  // No skipWaiting here: updates wait until the user accepts the in-app
+  // "Update available" prompt (SKIP_WAITING message handling below).
   event.waitUntil(
     caches.open(STATIC_CACHE).then((cache) => cache.addAll(PRECACHE_URLS)).catch(() => {})
   );

@@ -14,10 +14,23 @@ export default function ServiceWorkerRegister() {
     if (!('serviceWorker' in navigator)) return
     if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost') return
 
+    const notifyUpdate = (registration: ServiceWorkerRegistration) => {
+      window.dispatchEvent(new CustomEvent('xistry-sw-update', { detail: { registration } }))
+    }
+
     const register = async () => {
       try {
         const reg = await navigator.serviceWorker.register('/sw.js')
-        if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' })
+        // A waiting worker means a new version is ready — let UpdatePrompt
+        // ask the user instead of silently taking over mid-session.
+        if (reg.waiting && navigator.serviceWorker.controller) notifyUpdate(reg)
+        reg.addEventListener('updatefound', () => {
+          const installing = reg.installing
+          if (!installing) return
+          installing.addEventListener('statechange', () => {
+            if (installing.state === 'installed' && navigator.serviceWorker.controller) notifyUpdate(reg)
+          })
+        })
       } catch {
         // Service worker is a progressive enhancement; never fail the app.
       }
@@ -30,8 +43,20 @@ export default function ServiceWorkerRegister() {
     }
 
     // Replay the offline outbox when connectivity returns or the service
-    // worker's background-sync fires.
-    const onOnline = () => { void flushOfflineQueue().catch(() => {}) }
+    // worker's background-sync fires. Resolve the session user first so a
+    // different account on this device never replays someone else's queue.
+    const flushWithSession = async () => {
+      let userId: string | null = null
+      try {
+        const res = await fetch('/api/auth/session')
+        if (res.ok) {
+          const data = (await res.json()) as { user?: { id?: string } }
+          userId = data?.user?.id || null
+        }
+      } catch { /* fall through with unscoped flush */ }
+      return flushOfflineQueue(userId)
+    }
+    const onOnline = () => { void flushWithSession().catch(() => {}) }
     const onMessage = (event: MessageEvent) => {
       if (event.data?.type === 'FLUSH_OFFLINE_QUEUE') onOnline()
     }

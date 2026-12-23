@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma'
 import { shouldNotify, shouldPush, getUserPreferences } from '@/services/preferenceService'
 import { sendPushToUser } from '@/lib/push'
+import { sseManager } from '@/lib/sse'
 
 type NotificationType = 'CONNECTION_REQUEST' | 'CONNECTION_ACCEPTED' | 'NEW_MESSAGE'
   | 'PROJECT_UPDATE' | 'EVENT_REMINDER' | 'REQUEST_FULFILLED' | 'NEW_FOLLOWER'
@@ -37,6 +38,21 @@ export async function createNotification(params: {
       relatedId: params.entityId ?? params.actorId ?? null,
     },
   })
+
+  // Instant in-app delivery to open tabs (Header badge, messages view).
+  try {
+    sseManager.emit(params.userId, JSON.stringify({
+      type: params.type === 'NEW_MESSAGE' ? 'message' : 'notification',
+      notification: {
+        id: notification.id,
+        type: notification.type,
+        title: notification.title,
+        message: notification.message,
+        link: notification.link,
+        relatedId: notification.relatedId,
+      },
+    }))
+  } catch { /* SSE is progressive enhancement */ }
 
   // Best-effort Web Push fan-out — never block or fail notification creation.
   try {

@@ -20,6 +20,7 @@ import ThemedTileLayer from '@/components/ThemedTileLayer'
 import EntityMarker from '@/components/EntityMarker'
 import MapControls from '@/components/MapControls'
 import NavigateButton from '@/components/NavigateButton'
+import EventCountdown from '@/components/EventCountdown'
 
 const QRCodeModal = dynamic(() => import('@/components/QRCodeModal').then(mod => mod.QRCodeModal), { ssr: false })
 
@@ -582,6 +583,7 @@ export default function EventsPage() {
                       {event.description && <p className={styles.eventDesc}>{event.description}</p>}
                       <div className={styles.eventMeta}>
                         <span>📍 {event.location}</span>
+                        <EventCountdown start={event.isRescheduled && event.rescheduledTo ? event.rescheduledTo : event.eventDate} end={event.endDate} cancelled={event.isCancelled} />
                         {event.isGated && <span title="Exact location is private until ticket verification or RSVP">🔒 Private location</span>}
                         {event.isTicketed && <span>🎟️ ${event.ticketPrice}</span>}
                         {event.maxJoiners > 0 && (<span>👥 {(event.joiners || []).length}/{event.maxJoiners} joined</span>)}

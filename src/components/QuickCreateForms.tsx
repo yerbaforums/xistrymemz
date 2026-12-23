@@ -18,6 +18,8 @@ import { PRODUCT_CATEGORIES, PRODUCT_CONDITIONS, PRODUCT_TYPES } from '@/lib/pro
 import { SERVICE_CATEGORIES, SERVICE_CATEGORY_LABELS } from '@/types/service'
 import { PROJECT_CATEGORIES } from '@/lib/project-categories'
 import { useDonationAddresses } from '@/hooks/useDonationAddresses'
+import { useSession } from 'next-auth/react'
+import { queuedFetch } from '@/lib/offlineQueue'
 import styles from './QuickCreateModal.module.css'
 import type { EventFormData } from '@/components/EventFormFields'
 import type { UserAsset } from '@/components/AssetPicker'
@@ -102,6 +104,7 @@ export default function QuickCreateModalContent({
 function PostForm({ onDone }: { onDone: () => void }) {
   const router = useRouter()
   const { success, error } = useToast()
+  const { data: session } = useSession()
   const [content, setContent] = useState('')
   const [images, setImages] = useState<string[]>([])
   const [videoUrl, setVideoUrl] = useState<string | null>(null)
@@ -118,7 +121,7 @@ function PostForm({ onDone }: { onDone: () => void }) {
     if (!canPost) return
     setPosting(true)
     try {
-      const res = await fetch('/api/posts', {
+      const res = await queuedFetch('/api/posts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -128,7 +131,7 @@ function PostForm({ onDone }: { onDone: () => void }) {
           context: 'PROFILE',
           hashtags: hashtags.length > 0 ? hashtags : undefined,
         }),
-      })
+      }, { userId: session?.user?.id })
       if (res.ok) {
         const body = await res.json().catch(() => null)
         const id = extractCreatedId(body)
@@ -155,7 +158,9 @@ function PostForm({ onDone }: { onDone: () => void }) {
         error(err.error || 'Failed to post')
       }
     } catch {
-      error('Failed to post')
+      // Network failure: queuedFetch stored the post in the offline outbox.
+      success('Offline — post queued and will publish when you reconnect.')
+      onDone()
     } finally {
       setPosting(false)
     }
