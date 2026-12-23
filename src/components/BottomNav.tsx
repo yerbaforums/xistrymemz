@@ -49,7 +49,7 @@ export default function BottomNav() {
     }
   }, [isAuthenticated, pathname])
 
-  if (pathname?.startsWith('/auth')) return null
+  if (pathname?.startsWith('/auth') || pathname?.startsWith('/navigate')) return null
 
   const handleCreate = () => {
     if (isAuthenticated) {

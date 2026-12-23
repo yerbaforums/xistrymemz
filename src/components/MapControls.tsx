@@ -28,6 +28,10 @@ interface MapControlsProps {
   resetView?: () => void
   /** Increment to open the directions panel (e.g. from a popup Navigate action). */
   openRouteSignal?: number
+  /** Open the panel and start live follow on mount (dedicated /navigate view). */
+  autoStartFollow?: boolean
+  /** Initial travel mode when the panel first opens. */
+  initialMode?: TravelMode
 }
 
 const MODES: Array<{ key: TravelMode; label: string; icon: string }> = [
@@ -38,21 +42,25 @@ const MODES: Array<{ key: TravelMode; label: string; icon: string }> = [
 
 const DEVIATION_REROUTE_METERS = 75
 const REROUTE_THROTTLE_MS = 5000
-const MAX_GPS_ACCURACY_METERS = 100
+/** Accept fixes up to this accuracy for panning/banner; reroutes need the tighter bound. */
+const ACCEPT_GPS_ACCURACY_METERS = 250
+const REROUTE_MAX_ACCURACY_METERS = 100
 
-export default function MapControls({ mapRef, containerRef, destination, fallbackOrigin, resetView, openRouteSignal }: MapControlsProps) {
+export default function MapControls({ mapRef, containerRef, destination, fallbackOrigin, resetView, openRouteSignal, autoStartFollow, initialMode }: MapControlsProps) {
   const [livePos, setLivePos] = useState<LatLng | null>(null)
   const [following, setFollowing] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [showRoute, setShowRoute] = useState(false)
-  const [routeMode, setRouteMode] = useState<TravelMode>('driving')
+  const [routeMode, setRouteMode] = useState<TravelMode>(initialMode ?? 'driving')
   const [route, setRoute] = useState<RouteResult | null>(null)
   const [routeLoading, setRouteLoading] = useState(false)
   const [routeError, setRouteError] = useState<string | null>(null)
   const [arrived, setArrived] = useState(false)
 
   const watchIdRef = useRef<number | null>(null)
+  const wakeLockRef = useRef<WakeLockSentinel | null>(null)
+  const autoStartedRef = useRef(false)
   const followRef = useRef(false)
   const routeRef = useRef<RouteResult | null>(null)
   const destRef = useRef(destination ?? null)
@@ -79,7 +87,7 @@ export default function MapControls({ mapRef, containerRef, destination, fallbac
         reject(new Error('Geolocation is not available on this device.'))
         return
       }
-      navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 10000, maximumAge: 60000 })
+      navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 10000, maximumAge: 10000 })
     })
   }, [])
 
@@ -144,28 +152,45 @@ export default function MapControls({ mapRef, containerRef, destination, fallbac
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showRoute, routeMode, destination?.lat, destination?.lng])
 
+  const releaseWakeLock = useCallback(() => {
+    const sentinel = wakeLockRef.current
+    wakeLockRef.current = null
+    if (sentinel) void sentinel.release().catch(() => {})
+  }, [])
+
   const stopFollow = useCallback(() => {
     followRef.current = false
     setFollowing(false)
+    releaseWakeLock()
     if (watchIdRef.current !== null && typeof navigator !== 'undefined' && 'geolocation' in navigator) {
       navigator.geolocation.clearWatch(watchIdRef.current)
       watchIdRef.current = null
     }
-  }, [])
+  }, [releaseWakeLock])
 
   useEffect(() => () => stopFollow(), [stopFollow])
 
-  // Pause live follow while the tab is hidden (battery + stale fixes).
+  const acquireWakeLock = useCallback(() => {
+    if (typeof navigator === 'undefined' || !('wakeLock' in navigator) || wakeLockRef.current) return
+    void navigator.wakeLock.request('screen')
+      .then((sentinel) => { wakeLockRef.current = sentinel })
+      .catch(() => {}) // unsupported/denied — navigation still works
+  }, [])
+
+  // Pause live follow while the tab is hidden (battery + stale fixes);
+  // re-acquire the wake lock when the tab becomes visible again.
   useEffect(() => {
     const onVisibility = () => {
       if (document.visibilityState === 'hidden' && followRef.current) {
         stopFollow()
         setNotice('Live follow paused while the tab is hidden — tap ▶ to resume.')
+      } else if (document.visibilityState === 'visible' && followRef.current) {
+        acquireWakeLock()
       }
     }
     document.addEventListener('visibilitychange', onVisibility)
     return () => document.removeEventListener('visibilitychange', onVisibility)
-  }, [stopFollow])
+  }, [stopFollow, acquireWakeLock])
 
   const startFollow = useCallback(() => {
     if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
@@ -175,10 +200,11 @@ export default function MapControls({ mapRef, containerRef, destination, fallbac
     followRef.current = true
     setFollowing(true)
     setNotice(null)
+    acquireWakeLock()
     watchIdRef.current = navigator.geolocation.watchPosition(
       (pos) => {
         if (document.visibilityState === 'hidden') return
-        if (pos.coords.accuracy > MAX_GPS_ACCURACY_METERS) return
+        if (pos.coords.accuracy > ACCEPT_GPS_ACCURACY_METERS) return
         const here = { lat: pos.coords.latitude, lng: pos.coords.longitude }
         setLivePos(here)
         const m = map()
@@ -192,7 +218,8 @@ export default function MapControls({ mapRef, containerRef, destination, fallbac
             stopFollow()
             return
           }
-          if (progress.deviationMeters > DEVIATION_REROUTE_METERS && Date.now() - lastRecalcRef.current > REROUTE_THROTTLE_MS) {
+          // Only trustworthy fixes may trigger an (expensive) reroute.
+          if (pos.coords.accuracy <= REROUTE_MAX_ACCURACY_METERS && progress.deviationMeters > DEVIATION_REROUTE_METERS && Date.now() - lastRecalcRef.current > REROUTE_THROTTLE_MS) {
             void computeRoute(here, current.mode, false)
           }
         }
@@ -203,12 +230,20 @@ export default function MapControls({ mapRef, containerRef, destination, fallbac
       },
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 },
     )
-  }, [map, stopFollow, computeRoute])
+  }, [map, stopFollow, computeRoute, acquireWakeLock])
 
   const toggleFollow = useCallback(() => {
     if (following) stopFollow()
     else startFollow()
   }, [following, startFollow, stopFollow])
+
+  // Dedicated /navigate view: open the panel and start following on mount.
+  useEffect(() => {
+    if (!autoStartFollow || !destination || autoStartedRef.current) return
+    autoStartedRef.current = true
+    setShowRoute(true)
+    startFollow()
+  }, [autoStartFollow, destination, startFollow])
 
   const endNavigation = useCallback(() => {
     stopFollow()

@@ -11,6 +11,7 @@ import { MapContainer, Popup } from '@/components/LeafletComponents'
 import ThemedTileLayer from '@/components/ThemedTileLayer'
 import EntityMarker from '@/components/EntityMarker'
 import MapControls from '@/components/MapControls'
+import { navigateUrl } from '@/lib/routing'
 import IpfsImage from '@/components/IpfsImage'
 import type { Map as LeafletMap } from 'leaflet'
 
@@ -47,7 +48,6 @@ export function ShopsClient({ initialShops }: ShopsClientProps) {
   const [categoryFilter, setCategoryFilter] = useState(searchParams.get('category') || 'all')
   const mapRef = useRef<LeafletMap | null>(null)
   const mapWrapRef = useRef<HTMLDivElement | null>(null)
-  const [navNonce, setNavNonce] = useState(0)
 
   useEffect(() => {
     const params = new URLSearchParams()
@@ -138,7 +138,6 @@ export function ShopsClient({ initialShops }: ShopsClientProps) {
               mapRef={mapRef}
               containerRef={mapWrapRef}
               destination={(() => { const s = shopsWithCoords.find(x => x.id === selectedShop); return s ? { lat: s.latitude!, lng: s.longitude!, title: s.shopName } : null })()}
-              openRouteSignal={navNonce}
             />
             <ThemedTileLayer />
             {shopsWithCoords.map(shop => (
@@ -153,13 +152,13 @@ export function ShopsClient({ initialShops }: ShopsClientProps) {
                     <h4>{shop.shopName}</h4>
                     <p>{shop.shopAbout?.slice(0, 100)}...</p>
                     <Link href={`/shop/${shop.shopSlug}`}>Visit Shop</Link>
-                    <button
-                      type="button"
-                      onClick={() => { setSelectedShop(shop.id); setNavNonce(Date.now()) }}
-                      style={{ marginTop: 6, width: '100%', minHeight: 44, borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-secondary)', color: 'inherit', cursor: 'pointer', fontSize: '0.82rem' }}
+                    <Link
+                      href={navigateUrl({ lat: shop.latitude!, lng: shop.longitude! }, { title: shop.shopName })}
+                      onClick={() => setSelectedShop(shop.id)}
+                      style={{ marginTop: 6, width: '100%', minHeight: 44, borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-secondary)', color: 'inherit', cursor: 'pointer', fontSize: '0.82rem', display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}
                     >
                       🧭 Directions
-                    </button>
+                    </Link>
                   </div>
                 </Popup>
               </EntityMarker>

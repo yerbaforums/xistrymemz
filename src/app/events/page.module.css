@@ -326,6 +326,18 @@
   width: 100%;
 }
 
+.mapBox {
+  height: var(--map-h-inline);
+}
+
+@media (max-width: 768px) {
+  .mapBox {
+    /* Full-bleed feel: fill the space between header chrome and bottom nav. */
+    height: calc(100dvh - 170px);
+    min-height: 320px;
+  }
+}
+
 .fullMapHeader {
   display: flex;
   justify-content: space-between;

@@ -96,6 +96,17 @@ function isCoordPair(value: unknown): value is [number, number] {
   )
 }
 
+/** In-app navigation page URL for a destination (no external providers). */
+export function navigateUrl(destination: LatLng, opts?: { title?: string; mode?: TravelMode }): string {
+  const params = new URLSearchParams({
+    lat: String(destination.lat),
+    lng: String(destination.lng),
+  })
+  if (opts?.title) params.set('title', opts.title)
+  if (opts?.mode) params.set('mode', opts.mode)
+  return `/navigate?${params.toString()}`
+}
+
 /** Hostname of the routing server in use (for the panel privacy footer). */
 export function routingServerHost(mode: TravelMode): string {
   try {

@@ -159,7 +159,7 @@
 }
 
 .mapContainer {
-  height: 300px;
+  height: var(--map-h-compact);
   border-radius: 8px;
   overflow: hidden;
   border: 1px solid var(--border-color);
@@ -596,7 +596,7 @@
   }
   
   .mapContainer {
-    height: 200px;
+    height: clamp(240px, 30dvh, 320px);
   }
 
   .joinButtonGroup {

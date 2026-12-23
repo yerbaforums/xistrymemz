@@ -19,6 +19,7 @@ import { MapContainer, Popup } from '@/components/LeafletComponents'
 import ThemedTileLayer from '@/components/ThemedTileLayer'
 import EntityMarker from '@/components/EntityMarker'
 import MapControls from '@/components/MapControls'
+import { navigateUrl } from '@/lib/routing'
 import EventCountdown from '@/components/EventCountdown'
 
 const QRCodeModal = dynamic(() => import('@/components/QRCodeModal').then(mod => mod.QRCodeModal), { ssr: false })
@@ -52,7 +53,6 @@ export default function EventsPage() {
   const [userLocation, setUserLocation] = useState<{lat: number, lon: number} | null>(null)
   const [geocodingLoading, setGeocodingLoading] = useState(false)
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null)
-  const [navDest, setNavDest] = useState<{ lat: number; lng: number; title: string; nonce: number } | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [loading, setLoading] = useState(true)
   const [userId, setUserId] = useState<string | null>(null)
@@ -488,13 +488,12 @@ export default function EventsPage() {
                 </Button>
                 <span className={styles.fullMapCount}>{eventsWithCoords.length} events on map</span>
               </div>
-              <div ref={mapWrapRef} style={{ height: 'min(600px, 52dvh)', borderRadius: '12px', overflow: 'hidden', border: '1px solid var(--border-color)', marginBottom: '24px', position: 'relative', zIndex: 1 }}>
+              <div ref={mapWrapRef} className={styles.mapBox} style={{ borderRadius: '12px', overflow: 'hidden', border: '1px solid var(--border-color)', marginBottom: '24px', position: 'relative', zIndex: 1 }}>
                 <MapContainer center={center} zoom={zoom} style={{ height: '100%', width: '100%' }} ref={mapRef} zoomControl={false}>
                   <MapControls
                     mapRef={mapRef}
                     containerRef={mapWrapRef}
-                    destination={navDest ? { lat: navDest.lat, lng: navDest.lng, title: navDest.title } : selectedEvent?.latitude != null && selectedEvent?.longitude != null ? { lat: selectedEvent.latitude, lng: selectedEvent.longitude, title: selectedEvent.title } : null}
-                    openRouteSignal={navDest?.nonce}
+                    destination={selectedEvent?.latitude != null && selectedEvent?.longitude != null ? { lat: selectedEvent.latitude, lng: selectedEvent.longitude, title: selectedEvent.title } : null}
                   />
                   <ThemedTileLayer />
                   {eventsWithCoords.map(event => (
@@ -520,13 +519,13 @@ export default function EventsPage() {
                               )
                             ) : (<Badge variant="warning">Event Full</Badge>)}
                             <Link href={`/events/${event.id}`} className={styles.popupLink}>View Details →</Link>
-                            <button
-                              type="button"
-                              onClick={() => { setSelectedEvent(event); setNavDest({ lat: event.latitude!, lng: event.longitude!, title: event.title, nonce: Date.now() }) }}
-                              style={{ minHeight: 44, padding: '0 12px', borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-secondary)', color: 'inherit', cursor: 'pointer', fontSize: '0.82rem' }}
+                            <Link
+                              href={navigateUrl({ lat: event.latitude!, lng: event.longitude! }, { title: event.title })}
+                              onClick={e => e.stopPropagation()}
+                              style={{ minHeight: 44, padding: '0 12px', borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-secondary)', color: 'inherit', cursor: 'pointer', fontSize: '0.82rem', display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}
                             >
                               🧭 Directions
-                            </button>
+                            </Link>
                           </div>
                         </div>
                       </Popup>

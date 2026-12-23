@@ -63,6 +63,10 @@ html {
   --sidebar-collapsed-width: 64px;
   --header-height: 56px;
 
+  /* Shared map heights: inline maps cap at 560px / 52dvh; compact embeds smaller. */
+  --map-h-inline: min(560px, 52dvh);
+  --map-h-compact: clamp(240px, 35dvh, 400px);
+
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;

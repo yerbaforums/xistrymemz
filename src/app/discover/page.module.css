@@ -284,7 +284,7 @@
 }
 
 .mapContainer {
-  height: min(600px, 52dvh);
+  height: var(--map-h-inline);
   border-radius: var(--radius-lg);
   overflow: hidden;
   border: 1px solid var(--border-color);
@@ -600,7 +600,7 @@
     grid-template-columns: 1fr;
   }
   .mapContainer {
-    height: 52dvh;
+    height: var(--map-h-inline);
   }
   .cardDesc {
     font-size: 0.85rem;

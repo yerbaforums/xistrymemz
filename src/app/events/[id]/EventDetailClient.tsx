@@ -31,6 +31,7 @@ import TicketQRModal from '@/components/TicketQRModal'
 import TicketScanModal from '@/components/TicketScanModal'
 import AddToCalendar from '@/components/AddToCalendar'
 import MapControls from '@/components/MapControls'
+import { navigateUrl } from '@/lib/routing'
 import EventCountdown from '@/components/EventCountdown'
 import PinToBoardButton from '@/components/PinToBoardButton'
 import Skeleton from '@/components/Skeleton'
@@ -50,7 +51,6 @@ function EventDetailContent() {
   const [event, setEvent] = useState<Event | null>(null)
   const detailMapRef = useRef<LeafletMap | null>(null)
   const detailMapWrapRef = useRef<HTMLDivElement | null>(null)
-  const [navSignal, setNavSignal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [joining, setJoining] = useState(false)
   const [userId, setUserId] = useState<string | null>(null)
@@ -795,7 +795,6 @@ function EventDetailContent() {
                       mapRef={detailMapRef}
                       containerRef={detailMapWrapRef}
                       destination={{ lat: event.latitude, lng: event.longitude, title: event.title }}
-                      openRouteSignal={navSignal}
                     />
                     <ThemedTileLayer />
                     <EntityMarker type="EVENT" position={[event.latitude, event.longitude]}>
@@ -821,13 +820,12 @@ function EventDetailContent() {
                 }} label="Add to Calendar" />
               )}
               {event.latitude != null && event.longitude != null && (
-                <button
-                  type="button"
-                  onClick={() => { setNavSignal(Date.now()); detailMapWrapRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }}
-                  style={{ minHeight: 44, padding: '0 14px', borderRadius: 8, border: '1px solid var(--border-color)', background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: '0.85rem' }}
+                <Link
+                  href={navigateUrl({ lat: event.latitude, lng: event.longitude }, { title: event.title })}
+                  style={{ minHeight: 44, padding: '0 14px', borderRadius: 8, border: '1px solid var(--border-color)', background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: '0.85rem', display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}
                 >
                   🧭 Directions
-                </button>
+                </Link>
               )}
               {event.eventDate && userId && (
                 <Button

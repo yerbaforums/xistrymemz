@@ -10,6 +10,7 @@ import { useTheme } from '@/context/ThemeContext'
 import { MapContainer, TileLayer, Popup } from '@/components/LeafletComponents'
 import EntityMarker from '@/components/EntityMarker'
 import MapControls from '@/components/MapControls'
+import { navigateUrl } from '@/lib/routing'
 import IpfsImage from '@/components/IpfsImage'
 
 import { cartoDarkTileUrl, OSM_TILE_URL } from '@/lib/map-tiles'
@@ -45,7 +46,6 @@ export default function ProductMapView({ products, userLocation, mapRef: externa
   const internalMapRef = useRef<LeafletMap | null>(null)
   const mapRef = externalMapRef || internalMapRef
   const wrapRef = useRef<HTMLDivElement | null>(null)
-  const [navDest, setNavDest] = useState<{ lat: number; lng: number; title: string; nonce: number } | null>(null)
   const [globalExpanded, setGlobalExpanded] = useState(false)
 
   // Effective coordinates: listings opted into "travels with me" sit at their
@@ -148,8 +148,6 @@ export default function ProductMapView({ products, userLocation, mapRef: externa
         <MapControls
           mapRef={mapRef}
           containerRef={wrapRef}
-          destination={navDest ? { lat: navDest.lat, lng: navDest.lng, title: navDest.title } : null}
-          openRouteSignal={navDest?.nonce}
           fallbackOrigin={userLocation ? { lat: userLocation.lat, lng: userLocation.lon } : null}
         />
         <TileLayer
@@ -177,13 +175,12 @@ export default function ProductMapView({ products, userLocation, mapRef: externa
                       : `📍 ${product.location || 'Local'}`}
                 </p>
                 <Link href={`/products/${product.id}`} className={styles.popupLink}>View Details →</Link>
-                <button
-                  type="button"
-                  onClick={() => setNavDest({ lat: effLat(product)!, lng: effLng(product)!, title: product.title, nonce: Date.now() })}
-                  style={{ marginTop: 6, width: '100%', minHeight: 44, borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-secondary)', color: 'inherit', cursor: 'pointer', fontSize: '0.82rem' }}
+                <Link
+                  href={navigateUrl({ lat: effLat(product)!, lng: effLng(product)! }, { title: product.title })}
+                  style={{ marginTop: 6, width: '100%', minHeight: 44, borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-secondary)', color: 'inherit', cursor: 'pointer', fontSize: '0.82rem', display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}
                 >
                   🧭 Directions
-                </button>
+                </Link>
               </div>
             </Popup>
           </EntityMarker>

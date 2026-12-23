@@ -21,6 +21,7 @@ import { MapContainer, Popup } from '@/components/LeafletComponents'
 import ThemedTileLayer from '@/components/ThemedTileLayer'
 import EntityMarker from '@/components/EntityMarker'
 import MapControls from '@/components/MapControls'
+import { navigateUrl } from '@/lib/routing'
 import type { IndexItem } from '@/components/AlphabeticalIndex'
 
 interface DirItem {
@@ -99,7 +100,6 @@ export default function DirectoryPage() {
   const [mapReady, setMapReady] = useState(false)
   const mapRef = useRef<LeafletMap | null>(null)
   const mapWrapRef = useRef<HTMLDivElement | null>(null)
-  const [navDest, setNavDest] = useState<{ lat: number; lng: number; title: string; nonce: number } | null>(null)
   // Live presence: userIds currently broadcasting (for member-card dots).
   const [liveIds, setLiveIds] = useState<Set<string>>(new Set())
   useEffect(() => {
@@ -521,7 +521,7 @@ export default function DirectoryPage() {
           {geoItems.length === 0 ? (
             <EmptyState icon="🗺️" title="Nothing mappable here" description="These results have no locations yet — switch back to the list." />
           ) : (
-            <div ref={mapWrapRef} style={{ height: 'min(560px, 52dvh)', borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border-color)', position: 'relative' }}>
+            <div ref={mapWrapRef} style={{ height: 'var(--map-h-inline)', borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border-color)', position: 'relative' }}>
               <MapContainer
                 ref={mapRef}
                 center={mapCenter}
@@ -532,8 +532,6 @@ export default function DirectoryPage() {
                 <MapControls
                   mapRef={mapRef}
                   containerRef={mapWrapRef}
-                  destination={navDest ? { lat: navDest.lat, lng: navDest.lng, title: navDest.title } : null}
-                  openRouteSignal={navDest?.nonce}
                   fallbackOrigin={!passportHidden && passportLat != null && passportLng != null ? { lat: passportLat, lng: passportLng } : null}
                   resetView={() => mapRef.current?.flyTo(mapCenter, passportLat != null || geoItems.length > 0 ? 5 : 2, { duration: 0.8 })}
                 />
@@ -553,13 +551,12 @@ export default function DirectoryPage() {
                       <Link href={item.url} style={{ fontWeight: 600 }}>{item.title}</Link>
                       <br />
                       <span style={{ fontSize: '0.75rem' }}>{TYPE_ICONS[item.type]} {humanizeEnum(item.type)}{item.location ? ` · ${item.location}` : ''}</span>
-                      <button
-                        type="button"
-                        onClick={() => setNavDest({ lat: item.latitude!, lng: item.longitude!, title: item.title, nonce: Date.now() })}
-                        style={{ marginTop: 6, width: '100%', minHeight: 44, borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-secondary)', color: 'inherit', cursor: 'pointer', fontSize: '0.82rem' }}
+                      <Link
+                        href={navigateUrl({ lat: item.latitude!, lng: item.longitude! }, { title: item.title })}
+                        style={{ marginTop: 6, width: '100%', minHeight: 44, borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-secondary)', color: 'inherit', cursor: 'pointer', fontSize: '0.82rem', display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}
                       >
                         🧭 Directions
-                      </button>
+                      </Link>
                     </Popup>
                   </EntityMarker>
                 ))}
