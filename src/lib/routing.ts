@@ -1,6 +1,6 @@
-// Directions helpers: native-app deep links (always available, no key) and
-// in-app route previews via OSRM (free public servers; override the base URL
-// with NEXT_PUBLIC_ROUTING_API_URL when self-hosting a router).
+// In-app routing via OSRM (free public servers; override the base URL with
+// NEXT_PUBLIC_ROUTING_API_URL when self-hosting a router). Directions never
+// leave the app — no external map providers, no API keys.
 
 export type TravelMode = 'driving' | 'walking' | 'cycling'
 
@@ -96,18 +96,18 @@ function isCoordPair(value: unknown): value is [number, number] {
   )
 }
 
-export async function fetchRoute(origin: LatLng, destination: LatLng, mode: TravelMode): Promise<RouteResult> {
-  const coordsParam = `${origin.lng},${origin.lat};${destination.lng},${destination.lat}`
-  const url = `${baseFor(mode)}/route/v1/driving/${coordsParam}?overview=full&geometries=geojson&steps=true`
-  let res: Response
+/** Hostname of the routing server in use (for the panel privacy footer). */
+export function routingServerHost(mode: TravelMode): string {
   try {
-    res = await fetch(url, { signal: AbortSignal.timeout(15000) })
+    return new URL(baseFor(mode)).host
   } catch {
-    throw new Error('Could not fetch the route. Check your connection and try again.')
+    return 'the configured routing server'
   }
-  if (!res.ok) throw new Error('No route found for that trip.')
-  const data = (await res.json().catch(() => null)) as { routes?: OsrmRoute[] } | null
-  const route = data?.routes?.[0]
+}
+
+/** Parse an OSRM route response body. Pure — throws on malformed/empty routes. */
+export function parseOsrmRoute(data: unknown, mode: TravelMode): RouteResult {
+  const route = (data as { routes?: OsrmRoute[] } | null)?.routes?.[0]
   const rawCoords = route?.geometry?.coordinates
   if (!route || !Array.isArray(rawCoords) || rawCoords.length < 2 || !rawCoords.every(isCoordPair)) {
     throw new Error('No route found for that trip.')
@@ -126,28 +126,16 @@ export async function fetchRoute(origin: LatLng, destination: LatLng, mode: Trav
   }
 }
 
-const GOOGLE_MODES: Record<TravelMode, string> = { driving: 'driving', walking: 'walking', cycling: 'bicycling' }
-const APPLE_MODES: Record<TravelMode, string> = { driving: 'd', walking: 'w', cycling: 'r' }
-
-export function googleMapsDirectionsUrl(destination: LatLng, opts?: { origin?: LatLng | null; mode?: TravelMode }): string {
-  const params = new URLSearchParams({
-    api: '1',
-    destination: `${destination.lat},${destination.lng}`,
-    travelmode: GOOGLE_MODES[opts?.mode ?? 'driving'],
-  })
-  if (opts?.origin) params.set('origin', `${opts.origin.lat},${opts.origin.lng}`)
-  return `https://www.google.com/maps/dir/?${params.toString()}`
-}
-
-export function appleMapsDirectionsUrl(destination: LatLng, mode: TravelMode = 'driving'): string {
-  return `https://maps.apple.com/?daddr=${destination.lat},${destination.lng}&dirflg=${APPLE_MODES[mode]}`
-}
-
-/** Best native directions link for this device (Apple Maps on iOS, Google elsewhere). */
-export function directionsUrl(destination: LatLng, opts?: { origin?: LatLng | null; mode?: TravelMode }): string {
-  const mode = opts?.mode ?? 'driving'
-  if (typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent)) {
-    return appleMapsDirectionsUrl(destination, mode)
+export async function fetchRoute(origin: LatLng, destination: LatLng, mode: TravelMode): Promise<RouteResult> {
+  const coordsParam = `${origin.lng},${origin.lat};${destination.lng},${destination.lat}`
+  const url = `${baseFor(mode)}/route/v1/driving/${coordsParam}?overview=full&geometries=geojson&steps=true`
+  let res: Response
+  try {
+    res = await fetch(url, { signal: AbortSignal.timeout(15000) })
+  } catch {
+    throw new Error('Could not fetch the route. Check your connection and try again.')
   }
-  return googleMapsDirectionsUrl(destination, opts)
+  if (!res.ok) throw new Error('No route found for that trip.')
+  const data = (await res.json().catch(() => null)) as unknown
+  return parseOsrmRoute(data, mode)
 }

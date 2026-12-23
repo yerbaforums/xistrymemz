@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect, Suspense } from 'react'
+import { useState, useEffect, useRef, Suspense } from 'react'
+import type { Map as LeafletMap } from 'leaflet'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
@@ -29,7 +30,7 @@ import TicketPaymentModal from '@/components/TicketPaymentModal'
 import TicketQRModal from '@/components/TicketQRModal'
 import TicketScanModal from '@/components/TicketScanModal'
 import AddToCalendar from '@/components/AddToCalendar'
-import NavigateButton from '@/components/NavigateButton'
+import MapControls from '@/components/MapControls'
 import EventCountdown from '@/components/EventCountdown'
 import PinToBoardButton from '@/components/PinToBoardButton'
 import Skeleton from '@/components/Skeleton'
@@ -47,6 +48,9 @@ function EventDetailContent() {
   const params = useParams()
   const { success, error, info } = useToast()
   const [event, setEvent] = useState<Event | null>(null)
+  const detailMapRef = useRef<LeafletMap | null>(null)
+  const detailMapWrapRef = useRef<HTMLDivElement | null>(null)
+  const [navSignal, setNavSignal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [joining, setJoining] = useState(false)
   const [userId, setUserId] = useState<string | null>(null)
@@ -785,8 +789,14 @@ function EventDetailContent() {
             {event.latitude && event.longitude && !(previewAttendee && isOwner && event.gateLocation) && (
               <div className={styles.mapSection}>
                 <h3>🗺️ Event Location</h3>
-                <div className={styles.mapContainer}>
-                  <MapContainer center={center} zoom={13} style={{ height: '100%', width: '100%', position: 'relative', zIndex: 1 }}>
+                <div className={styles.mapContainer} ref={detailMapWrapRef} style={{ position: 'relative' }}>
+                  <MapContainer center={center} zoom={13} style={{ height: '100%', width: '100%', position: 'relative', zIndex: 1 }} ref={detailMapRef} zoomControl={false}>
+                    <MapControls
+                      mapRef={detailMapRef}
+                      containerRef={detailMapWrapRef}
+                      destination={{ lat: event.latitude, lng: event.longitude, title: event.title }}
+                      openRouteSignal={navSignal}
+                    />
                     <ThemedTileLayer />
                     <EntityMarker type="EVENT" position={[event.latitude, event.longitude]}>
                       <Popup>
@@ -811,10 +821,13 @@ function EventDetailContent() {
                 }} label="Add to Calendar" />
               )}
               {event.latitude != null && event.longitude != null && (
-                <NavigateButton
-                  destination={{ lat: event.latitude, lng: event.longitude }}
-                  style={{ minHeight: 40, padding: '0 14px', borderRadius: 8, border: '1px solid var(--border-color)', background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: '0.85rem' }}
-                />
+                <button
+                  type="button"
+                  onClick={() => { setNavSignal(Date.now()); detailMapWrapRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }}
+                  style={{ minHeight: 44, padding: '0 14px', borderRadius: 8, border: '1px solid var(--border-color)', background: 'transparent', color: 'inherit', cursor: 'pointer', fontSize: '0.85rem' }}
+                >
+                  🧭 Directions
+                </button>
               )}
               {event.eventDate && userId && (
                 <Button

@@ -19,7 +19,6 @@ import { MapContainer, Popup } from '@/components/LeafletComponents'
 import ThemedTileLayer from '@/components/ThemedTileLayer'
 import EntityMarker from '@/components/EntityMarker'
 import MapControls from '@/components/MapControls'
-import NavigateButton from '@/components/NavigateButton'
 import EventCountdown from '@/components/EventCountdown'
 
 const QRCodeModal = dynamic(() => import('@/components/QRCodeModal').then(mod => mod.QRCodeModal), { ssr: false })
@@ -53,6 +52,7 @@ export default function EventsPage() {
   const [userLocation, setUserLocation] = useState<{lat: number, lon: number} | null>(null)
   const [geocodingLoading, setGeocodingLoading] = useState(false)
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null)
+  const [navDest, setNavDest] = useState<{ lat: number; lng: number; title: string; nonce: number } | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [loading, setLoading] = useState(true)
   const [userId, setUserId] = useState<string | null>(null)
@@ -493,7 +493,8 @@ export default function EventsPage() {
                   <MapControls
                     mapRef={mapRef}
                     containerRef={mapWrapRef}
-                    destination={selectedEvent?.latitude != null && selectedEvent?.longitude != null ? { lat: selectedEvent.latitude, lng: selectedEvent.longitude, title: selectedEvent.title } : null}
+                    destination={navDest ? { lat: navDest.lat, lng: navDest.lng, title: navDest.title } : selectedEvent?.latitude != null && selectedEvent?.longitude != null ? { lat: selectedEvent.latitude, lng: selectedEvent.longitude, title: selectedEvent.title } : null}
+                    openRouteSignal={navDest?.nonce}
                   />
                   <ThemedTileLayer />
                   {eventsWithCoords.map(event => (
@@ -519,10 +520,13 @@ export default function EventsPage() {
                               )
                             ) : (<Badge variant="warning">Event Full</Badge>)}
                             <Link href={`/events/${event.id}`} className={styles.popupLink}>View Details →</Link>
-                            <NavigateButton
-                              destination={{ lat: event.latitude!, lng: event.longitude! }}
-                              style={{ minHeight: 40, padding: '0 12px', borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-secondary)', color: 'inherit', cursor: 'pointer', fontSize: '0.82rem' }}
-                            />
+                            <button
+                              type="button"
+                              onClick={() => { setSelectedEvent(event); setNavDest({ lat: event.latitude!, lng: event.longitude!, title: event.title, nonce: Date.now() }) }}
+                              style={{ minHeight: 44, padding: '0 12px', borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-secondary)', color: 'inherit', cursor: 'pointer', fontSize: '0.82rem' }}
+                            >
+                              🧭 Directions
+                            </button>
                           </div>
                         </div>
                       </Popup>

@@ -21,7 +21,6 @@ import { MapContainer, Popup } from '@/components/LeafletComponents'
 import ThemedTileLayer from '@/components/ThemedTileLayer'
 import EntityMarker from '@/components/EntityMarker'
 import MapControls from '@/components/MapControls'
-import NavigateButton from '@/components/NavigateButton'
 import type { IndexItem } from '@/components/AlphabeticalIndex'
 
 interface DirItem {
@@ -100,6 +99,7 @@ export default function DirectoryPage() {
   const [mapReady, setMapReady] = useState(false)
   const mapRef = useRef<LeafletMap | null>(null)
   const mapWrapRef = useRef<HTMLDivElement | null>(null)
+  const [navDest, setNavDest] = useState<{ lat: number; lng: number; title: string; nonce: number } | null>(null)
   // Live presence: userIds currently broadcasting (for member-card dots).
   const [liveIds, setLiveIds] = useState<Set<string>>(new Set())
   useEffect(() => {
@@ -532,6 +532,8 @@ export default function DirectoryPage() {
                 <MapControls
                   mapRef={mapRef}
                   containerRef={mapWrapRef}
+                  destination={navDest ? { lat: navDest.lat, lng: navDest.lng, title: navDest.title } : null}
+                  openRouteSignal={navDest?.nonce}
                   fallbackOrigin={!passportHidden && passportLat != null && passportLng != null ? { lat: passportLat, lng: passportLng } : null}
                   resetView={() => mapRef.current?.flyTo(mapCenter, passportLat != null || geoItems.length > 0 ? 5 : 2, { duration: 0.8 })}
                 />
@@ -551,10 +553,13 @@ export default function DirectoryPage() {
                       <Link href={item.url} style={{ fontWeight: 600 }}>{item.title}</Link>
                       <br />
                       <span style={{ fontSize: '0.75rem' }}>{TYPE_ICONS[item.type]} {humanizeEnum(item.type)}{item.location ? ` · ${item.location}` : ''}</span>
-                      <NavigateButton
-                        destination={{ lat: item.latitude!, lng: item.longitude! }}
-                        style={{ marginTop: 6, width: '100%', minHeight: 40, borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-secondary)', color: 'inherit', cursor: 'pointer', fontSize: '0.82rem' }}
-                      />
+                      <button
+                        type="button"
+                        onClick={() => setNavDest({ lat: item.latitude!, lng: item.longitude!, title: item.title, nonce: Date.now() })}
+                        style={{ marginTop: 6, width: '100%', minHeight: 44, borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-secondary)', color: 'inherit', cursor: 'pointer', fontSize: '0.82rem' }}
+                      >
+                        🧭 Directions
+                      </button>
                     </Popup>
                   </EntityMarker>
                 ))}

@@ -4,15 +4,16 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import type { Map as LeafletMap } from 'leaflet'
 import { CircleMarker, Polyline } from '@/components/LeafletComponents'
-import NavigateButton from '@/components/NavigateButton'
 import {
   fetchRoute,
   formatDistance,
   formatDuration,
+  routingServerHost,
   type LatLng,
   type RouteResult,
   type TravelMode,
 } from '@/lib/routing'
+import { getRouteProgress } from '@/lib/route-progress'
 import styles from './MapControls.module.css'
 
 interface MapControlsProps {
@@ -25,6 +26,8 @@ interface MapControlsProps {
   fallbackOrigin?: LatLng | null
   /** flyTo target for the Reset button. Defaults to live pos / destination / current center. */
   resetView?: () => void
+  /** Increment to open the directions panel (e.g. from a popup Navigate action). */
+  openRouteSignal?: number
 }
 
 const MODES: Array<{ key: TravelMode; label: string; icon: string }> = [
@@ -33,13 +36,11 @@ const MODES: Array<{ key: TravelMode; label: string; icon: string }> = [
   { key: 'cycling', label: 'Bike', icon: '🚴' },
 ]
 
-function metersBetween(a: { lat: number; lng: number }, b: [number, number]): number {
-  const dx = (a.lng - b[1]) * 111320 * Math.cos((a.lat * Math.PI) / 180)
-  const dy = (a.lat - b[0]) * 110540
-  return Math.hypot(dx, dy)
-}
+const DEVIATION_REROUTE_METERS = 75
+const REROUTE_THROTTLE_MS = 5000
+const MAX_GPS_ACCURACY_METERS = 100
 
-export default function MapControls({ mapRef, containerRef, destination, fallbackOrigin, resetView }: MapControlsProps) {
+export default function MapControls({ mapRef, containerRef, destination, fallbackOrigin, resetView, openRouteSignal }: MapControlsProps) {
   const [livePos, setLivePos] = useState<LatLng | null>(null)
   const [following, setFollowing] = useState(false)
   const [expanded, setExpanded] = useState(false)
@@ -49,15 +50,28 @@ export default function MapControls({ mapRef, containerRef, destination, fallbac
   const [route, setRoute] = useState<RouteResult | null>(null)
   const [routeLoading, setRouteLoading] = useState(false)
   const [routeError, setRouteError] = useState<string | null>(null)
+  const [arrived, setArrived] = useState(false)
 
   const watchIdRef = useRef<number | null>(null)
   const followRef = useRef(false)
   const routeRef = useRef<RouteResult | null>(null)
   const destRef = useRef(destination ?? null)
   destRef.current = destination ?? null
+  const showRouteRef = useRef(false)
+  showRouteRef.current = showRoute
   const lastRecalcRef = useRef(0)
+  const prevSignalRef = useRef(openRouteSignal ?? 0)
 
   const map = useCallback(() => mapRef.current, [mapRef])
+
+  // External "Directions" actions (popup buttons) open the panel by bumping the signal.
+  useEffect(() => {
+    const signal = openRouteSignal ?? 0
+    if (signal > 0 && signal !== prevSignalRef.current) {
+      prevSignalRef.current = signal
+      setShowRoute(true)
+    }
+  }, [openRouteSignal])
 
   const getPosition = useCallback((): Promise<GeolocationPosition> => {
     return new Promise((resolve, reject) => {
@@ -69,7 +83,7 @@ export default function MapControls({ mapRef, containerRef, destination, fallbac
     })
   }, [])
 
-  const computeRoute = useCallback(async (origin: LatLng, mode: TravelMode) => {
+  const computeRoute = useCallback(async (origin: LatLng, mode: TravelMode, fit = true) => {
     const dest = destRef.current
     if (!dest) return
     setRouteLoading(true)
@@ -78,9 +92,10 @@ export default function MapControls({ mapRef, containerRef, destination, fallbac
       const result = await fetchRoute(origin, dest, mode)
       routeRef.current = result
       setRoute(result)
+      setArrived(false)
       lastRecalcRef.current = Date.now()
       const m = map()
-      if (m) {
+      if (m && fit) {
         const bounds = result.coords.reduce<[number, number, number, number]>(
           (acc, c) => [Math.min(acc[0], c[0]), Math.min(acc[1], c[1]), Math.max(acc[2], c[0]), Math.max(acc[3], c[1])],
           [result.coords[0][0], result.coords[0][1], result.coords[0][0], result.coords[0][1]],
@@ -88,7 +103,12 @@ export default function MapControls({ mapRef, containerRef, destination, fallbac
         m.fitBounds([[bounds[0], bounds[1]], [bounds[2], bounds[3]]], { padding: [32, 32] })
       }
     } catch (err) {
-      setRouteError(err instanceof Error ? err.message : 'Could not fetch the route.')
+      if (routeRef.current) {
+        // Offline/deviation recalc failed — keep the last good route on screen.
+        setRouteError('Live recalculation needs a connection — showing your last route.')
+      } else {
+        setRouteError(err instanceof Error ? err.message : 'Could not fetch the route.')
+      }
     } finally {
       setRouteLoading(false)
     }
@@ -107,7 +127,7 @@ export default function MapControls({ mapRef, containerRef, destination, fallbac
     }
   }, [livePos, getPosition, fallbackOrigin])
 
-  // (Re)compute route when the panel is open and mode/destination/live origin changes meaningfully.
+  // (Re)compute route when the panel opens or the mode/destination changes.
   useEffect(() => {
     if (!showRoute || !destination) return
     let cancelled = false
@@ -135,11 +155,19 @@ export default function MapControls({ mapRef, containerRef, destination, fallbac
 
   useEffect(() => () => stopFollow(), [stopFollow])
 
-  const toggleFollow = useCallback(() => {
-    if (following) {
-      stopFollow()
-      return
+  // Pause live follow while the tab is hidden (battery + stale fixes).
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden' && followRef.current) {
+        stopFollow()
+        setNotice('Live follow paused while the tab is hidden — tap ▶ to resume.')
+      }
     }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [stopFollow])
+
+  const startFollow = useCallback(() => {
     if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
       setNotice('Live location is not available on this device.')
       return
@@ -149,18 +177,24 @@ export default function MapControls({ mapRef, containerRef, destination, fallbac
     setNotice(null)
     watchIdRef.current = navigator.geolocation.watchPosition(
       (pos) => {
+        if (document.visibilityState === 'hidden') return
+        if (pos.coords.accuracy > MAX_GPS_ACCURACY_METERS) return
         const here = { lat: pos.coords.latitude, lng: pos.coords.longitude }
         setLivePos(here)
         const m = map()
         if (m && followRef.current) m.panTo([here.lat, here.lng])
         const dest = destRef.current
         const current = routeRef.current
-        if (m && dest && current && showRoute && Date.now() - lastRecalcRef.current > 30000) {
-          let minDist = Infinity
-          for (let i = 0; i < current.coords.length; i += 5) {
-            minDist = Math.min(minDist, metersBetween(here, current.coords[i]))
+        if (dest && current && showRouteRef.current) {
+          const progress = getRouteProgress(current.coords, current.steps, here, dest)
+          if (progress.isArrived) {
+            setArrived(true)
+            stopFollow()
+            return
           }
-          if (minDist > 150) void computeRoute(here, current.mode)
+          if (progress.deviationMeters > DEVIATION_REROUTE_METERS && Date.now() - lastRecalcRef.current > REROUTE_THROTTLE_MS) {
+            void computeRoute(here, current.mode, false)
+          }
         }
       },
       () => {
@@ -169,7 +203,21 @@ export default function MapControls({ mapRef, containerRef, destination, fallbac
       },
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 },
     )
-  }, [following, map, stopFollow, computeRoute, showRoute])
+  }, [map, stopFollow, computeRoute])
+
+  const toggleFollow = useCallback(() => {
+    if (following) stopFollow()
+    else startFollow()
+  }, [following, startFollow, stopFollow])
+
+  const endNavigation = useCallback(() => {
+    stopFollow()
+    routeRef.current = null
+    setRoute(null)
+    setArrived(false)
+    setRouteError(null)
+    setShowRoute(false)
+  }, [stopFollow])
 
   const locate = useCallback(async () => {
     setNotice(null)
@@ -224,6 +272,27 @@ export default function MapControls({ mapRef, containerRef, destination, fallbac
     if (target) m.flyTo([target.lat, target.lng], Math.max(m.getZoom(), 11), { duration: 0.8 })
   }, [map, resetView, livePos, destination])
 
+  const progress = route && livePos
+    ? getRouteProgress(route.coords, route.steps, livePos, destination ?? undefined)
+    : null
+
+  // Arrival by progress (e.g. panel opened after already being at destination).
+  useEffect(() => {
+    if (progress?.isArrived && !arrived) {
+      setArrived(true)
+      stopFollow()
+    }
+  }, [progress?.isArrived, arrived, stopFollow])
+
+  const bannerText = (() => {
+    if (!showRoute || !route) return null
+    if (arrived) return `🏁 Arrived${destination?.title ? ` — ${destination.title}` : ''}`
+    if (!progress) return null
+    const instr = progress.nextInstruction
+    if (instr.startsWith('Arrive')) return `🏁 ${instr} · ${formatDistance(progress.remainingToNextStepMeters)}`
+    return `In ${formatDistance(progress.remainingToNextStepMeters)}, ${instr.charAt(0).toLowerCase()}${instr.slice(1)}`
+  })()
+
   return (
     <>
       {route && (
@@ -251,10 +320,10 @@ export default function MapControls({ mapRef, containerRef, destination, fallbac
           <button
             type="button"
             className={`${styles.btn} ${showRoute ? styles.btnActive : ''}`}
-            onClick={() => setShowRoute(v => !v)}
-            title="Route preview to selected place"
+            onClick={() => (showRoute ? endNavigation() : setShowRoute(true))}
+            title="Directions (in-app)"
             aria-pressed={showRoute}
-            aria-label="Show route to selected place"
+            aria-label="Show directions to selected place"
           >
             🧭
           </button>
@@ -272,11 +341,16 @@ export default function MapControls({ mapRef, containerRef, destination, fallbac
           <button type="button" className={styles.noticeClose} onClick={() => setNotice(null)} aria-label="Dismiss">✕</button>
         </div>
       )}
+      {bannerText && (
+        <div className={`${styles.banner} ${arrived ? styles.bannerArrived : ''}`} role="status">
+          {bannerText}
+        </div>
+      )}
       {showRoute && destination && (
-        <div className={styles.panel} aria-label="Route preview">
+        <div className={styles.panel} aria-label="Directions">
           <div className={styles.panelHead}>
-            <strong>🧭 {destination.title || 'Route'}</strong>
-            <button type="button" className={styles.panelClose} onClick={() => { setShowRoute(false); setRoute(null); routeRef.current = null }} aria-label="Close route">✕</button>
+            <strong>🧭 {destination.title || 'Directions'}</strong>
+            <button type="button" className={styles.panelClose} onClick={endNavigation} aria-label="Close directions and end navigation">✕</button>
           </div>
           <div className={styles.modeRow} role="group" aria-label="Travel mode">
             {MODES.map(m => (
@@ -291,27 +365,43 @@ export default function MapControls({ mapRef, containerRef, destination, fallbac
               </button>
             ))}
           </div>
-          {routeLoading && <p className={styles.panelMsg}>Finding route…</p>}
-          {routeError && !routeLoading && <p className={styles.panelMsg} role="alert">{routeError}</p>}
-          {route && !routeLoading && (
+          {arrived ? (
+            <p className={styles.panelSummary}>🏁 You have arrived{livePos ? '' : ' (location unavailable — showing route)'}.</p>
+          ) : (
             <>
-              <p className={styles.panelSummary}>
-                {formatDistance(route.distanceMeters)} · about {formatDuration(route.durationSeconds)}
-                {livePos ? '' : fallbackOrigin ? ' · from your passport location' : ' · from your location'}
-              </p>
-              <ol className={styles.steps}>
-                {route.steps.filter(s => s.distanceMeters > 0 || s.instruction.startsWith('Arrive')).map((s, i) => (
-                  <li key={i}>
-                    <span>{s.instruction}</span>
-                    {s.distanceMeters > 0 && <span className={styles.stepDist}>{formatDistance(s.distanceMeters)}</span>}
-                  </li>
-                ))}
-              </ol>
+              {routeLoading && <p className={styles.panelMsg}>Finding route…</p>}
+              {routeError && <p className={styles.panelMsg} role="alert">{routeError}</p>}
+              {route && !routeLoading && (
+                <>
+                  <p className={styles.panelSummary}>
+                    {formatDistance(route.distanceMeters)} · about {formatDuration(route.durationSeconds)}
+                    {livePos ? '' : fallbackOrigin ? ' · from your passport location' : ' · from your location'}
+                  </p>
+                  <ol className={styles.steps}>
+                    {route.steps.map((s, i) => ({ s, i })).filter(({ s }) => s.distanceMeters > 0 || s.instruction.startsWith('Arrive')).map(({ s, i }) => (
+                      <li key={i} className={progress && !arrived && progress.currentStepIndex === i ? styles.stepActive : undefined}>
+                        <span>{s.instruction}</span>
+                        {s.distanceMeters > 0 && <span className={styles.stepDist}>{formatDistance(s.distanceMeters)}</span>}
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              )}
             </>
           )}
           <div className={styles.panelActions}>
-            <NavigateButton destination={destination} mode={routeMode} label="Start navigation →" className={styles.navBtn} />
+            {arrived ? (
+              <button type="button" className={styles.navBtn} onClick={endNavigation}>Done</button>
+            ) : following ? (
+              <button type="button" className={styles.endBtn} onClick={endNavigation}>End navigation</button>
+            ) : (
+              <button type="button" className={styles.navBtn} onClick={startFollow}>▶ Start live navigation</button>
+            )}
           </div>
+          <p className={styles.panelFoot}>
+            Coordinates are sent only to {routingServerHost(routeMode)} to compute this route.
+            {!route && routeError ? ' Live recalculation needs a connection.' : ''}
+          </p>
         </div>
       )}
     </>

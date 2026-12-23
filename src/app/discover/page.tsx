@@ -14,7 +14,6 @@ import { EmptyState } from '@/components/EmptyState'
 import ConstellationExplorer from '@/components/ConstellationExplorer'
 import { MapContainer, TileLayer, Marker, Popup } from '@/components/LeafletComponents'
 import MapControls from '@/components/MapControls'
-import NavigateButton from '@/components/NavigateButton'
 import EntityMarker from '@/components/EntityMarker'
 import { getEntityIcon, getEntityColor } from '@/lib/entity-icons'
 import { usePassportLocation } from '@/hooks/usePassportLocation'
@@ -144,6 +143,7 @@ export default function DiscoverPage() {
   const [L, setL] = useState<typeof import('leaflet') | null>(null)
   const mapRef = useRef<LeafletMap | null>(null)
   const mapWrapRef = useRef<HTMLDivElement | null>(null)
+  const [navDest, setNavDest] = useState<{ lat: number; lng: number; title: string; nonce: number } | null>(null)
 
   const fetchResults = useCallback(async (p = 1, append = false) => {
     setLoading(true)
@@ -291,10 +291,15 @@ export default function DiscoverPage() {
     return days
   }
 
-  const destinationItem =
+  const hoverItem =
     sortedResults.find(r => r.id === hoveredId && r.latitude != null && r.longitude != null) ||
     sortedResults.find(r => r.id === selectedId && r.latitude != null && r.longitude != null) ||
     null
+  const destination = navDest
+    ? { lat: navDest.lat, lng: navDest.lng, title: navDest.title }
+    : hoverItem
+      ? { lat: hoverItem.latitude!, lng: hoverItem.longitude!, title: hoverItem.title }
+      : null
 
   return (
     <div className={styles.page}>
@@ -408,7 +413,8 @@ export default function DiscoverPage() {
             <MapControls
               mapRef={mapRef}
               containerRef={mapWrapRef}
-              destination={destinationItem ? { lat: destinationItem.latitude!, lng: destinationItem.longitude!, title: destinationItem.title } : null}
+              destination={destination}
+              openRouteSignal={navDest?.nonce}
               fallbackOrigin={homeCoords ? { lat: homeCoords[0], lng: homeCoords[1] } : null}
             />
             <TileLayer
@@ -448,10 +454,13 @@ export default function DiscoverPage() {
                       r.type === 'SCHOOL' ? `/school/${r.id}` :
                       r.type === 'MEMBER' ? `/profile/${r.userId}` : '#'
                     } className={styles.popupLink}>View Details →</Link>
-                    <NavigateButton
-                      destination={{ lat: r.latitude!, lng: r.longitude! }}
-                      style={{ marginTop: 6, width: '100%', minHeight: 40, borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-secondary)', color: 'inherit', cursor: 'pointer', fontSize: '0.85rem' }}
-                    />
+                    <button
+                      type="button"
+                      onClick={() => setNavDest({ lat: r.latitude!, lng: r.longitude!, title: r.title, nonce: Date.now() })}
+                      style={{ marginTop: 6, width: '100%', minHeight: 44, borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-secondary)', color: 'inherit', cursor: 'pointer', fontSize: '0.85rem' }}
+                    >
+                      🧭 Directions
+                    </button>
                   </div>
                 </Popup>
               </EntityMarker>
