@@ -57,10 +57,16 @@ export default function MapControls({ mapRef, containerRef, destination, fallbac
   const [routeLoading, setRouteLoading] = useState(false)
   const [routeError, setRouteError] = useState<string | null>(null)
   const [arrived, setArrived] = useState(false)
+  const [panelExpanded, setPanelExpanded] = useState(false)
+  const [voiceOn, setVoiceOn] = useState<boolean>(() => {
+    try { return typeof window !== 'undefined' && window.localStorage.getItem('xistry-nav-voice') === '1' } catch { return false }
+  })
 
   const watchIdRef = useRef<number | null>(null)
   const wakeLockRef = useRef<WakeLockSentinel | null>(null)
   const autoStartedRef = useRef(false)
+  const lastAnnouncedStepRef = useRef(-1)
+  const nearAnnouncedStepRef = useRef(-1)
   const followRef = useRef(false)
   const routeRef = useRef<RouteResult | null>(null)
   const destRef = useRef(destination ?? null)
@@ -71,6 +77,26 @@ export default function MapControls({ mapRef, containerRef, destination, fallbac
   const prevSignalRef = useRef(openRouteSignal ?? 0)
 
   const map = useCallback(() => mapRef.current, [mapRef])
+
+  /** Device text-to-speech (no external service/key). Cancels any queued speech first. */
+  const speak = useCallback((text: string) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return
+    try {
+      window.speechSynthesis.cancel()
+      const utterance = new SpeechSynthesisUtterance(text)
+      utterance.rate = 1.05
+      window.speechSynthesis.speak(utterance)
+    } catch { /* TTS is progressive enhancement */ }
+  }, [])
+
+  const toggleVoice = useCallback(() => {
+    setVoiceOn(prev => {
+      const next = !prev
+      try { window.localStorage.setItem('xistry-nav-voice', next ? '1' : '0') } catch { /* ignore */ }
+      if (!next && 'speechSynthesis' in window) window.speechSynthesis.cancel()
+      return next
+    })
+  }, [])
 
   // External "Directions" actions (popup buttons) open the panel by bumping the signal.
   useEffect(() => {
@@ -247,6 +273,7 @@ export default function MapControls({ mapRef, containerRef, destination, fallbac
 
   const endNavigation = useCallback(() => {
     stopFollow()
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel()
     routeRef.current = null
     setRoute(null)
     setArrived(false)
@@ -319,6 +346,33 @@ export default function MapControls({ mapRef, containerRef, destination, fallbac
     }
   }, [progress?.isArrived, arrived, stopFollow])
 
+  // Reset announcement tracking whenever a fresh route is computed.
+  useEffect(() => {
+    lastAnnouncedStepRef.current = -1
+    nearAnnouncedStepRef.current = -1
+  }, [route])
+
+  // Voice guidance: announce each new step, a final-100m cue per step, and arrival.
+  useEffect(() => {
+    if (!voiceOn || !showRoute) return
+    if (arrived) {
+      if (lastAnnouncedStepRef.current !== -2) {
+        lastAnnouncedStepRef.current = -2
+        speak('You have arrived at your destination.')
+      }
+      return
+    }
+    if (!progress) return
+    if (progress.currentStepIndex !== lastAnnouncedStepRef.current) {
+      lastAnnouncedStepRef.current = progress.currentStepIndex
+      nearAnnouncedStepRef.current = -1
+      speak(`In ${formatDistance(progress.remainingToNextStepMeters)}, ${progress.nextInstruction}`)
+    } else if (progress.remainingToNextStepMeters <= 100 && nearAnnouncedStepRef.current !== progress.currentStepIndex) {
+      nearAnnouncedStepRef.current = progress.currentStepIndex
+      speak(`In 100 metres, ${progress.nextInstruction}`)
+    }
+  }, [voiceOn, showRoute, arrived, progress, speak])
+
   const bannerText = (() => {
     if (!showRoute || !route) return null
     if (arrived) return `🏁 Arrived${destination?.title ? ` — ${destination.title}` : ''}`
@@ -382,10 +436,32 @@ export default function MapControls({ mapRef, containerRef, destination, fallbac
         </div>
       )}
       {showRoute && destination && (
-        <div className={styles.panel} aria-label="Directions">
+        <div className={`${styles.panel} ${panelExpanded ? styles.panelExpanded : ''}`} aria-label="Directions">
           <div className={styles.panelHead}>
             <strong>🧭 {destination.title || 'Directions'}</strong>
-            <button type="button" className={styles.panelClose} onClick={endNavigation} aria-label="Close directions and end navigation">✕</button>
+            <span style={{ display: 'flex', gap: 6, marginLeft: 'auto' }}>
+              <button
+                type="button"
+                className={`${styles.panelClose} ${voiceOn ? styles.voiceOn : ''}`}
+                onClick={toggleVoice}
+                aria-pressed={voiceOn}
+                title={voiceOn ? 'Voice guidance on' : 'Voice guidance off'}
+                aria-label={voiceOn ? 'Turn voice guidance off' : 'Turn voice guidance on'}
+              >
+                {voiceOn ? '🔊' : '🔇'}
+              </button>
+              <button
+                type="button"
+                className={styles.panelClose}
+                onClick={() => setPanelExpanded(v => !v)}
+                aria-expanded={panelExpanded}
+                title={panelExpanded ? 'Collapse panel' : 'Expand panel'}
+                aria-label={panelExpanded ? 'Collapse directions panel' : 'Expand directions panel'}
+              >
+                {panelExpanded ? '⤡' : '⤢'}
+              </button>
+              <button type="button" className={styles.panelClose} onClick={endNavigation} aria-label="Close directions and end navigation">✕</button>
+            </span>
           </div>
           <div className={styles.modeRow} role="group" aria-label="Travel mode">
             {MODES.map(m => (
@@ -400,6 +476,9 @@ export default function MapControls({ mapRef, containerRef, destination, fallbac
               </button>
             ))}
           </div>
+          {!arrived && !route && !routeLoading && !routeError && (
+            <p className={styles.panelMsg} role="status">Locating you… allow location access and the route will appear here.</p>
+          )}
           {arrived ? (
             <p className={styles.panelSummary}>🏁 You have arrived{livePos ? '' : ' (location unavailable — showing route)'}.</p>
           ) : (
@@ -435,7 +514,7 @@ export default function MapControls({ mapRef, containerRef, destination, fallbac
           </div>
           <p className={styles.panelFoot}>
             Coordinates are sent only to {routingServerHost(routeMode)} to compute this route.
-            {!route && routeError ? ' Live recalculation needs a connection.' : ''}
+            {route && routeError ? ' Live recalculation needs a connection.' : ''}
           </p>
         </div>
       )}
