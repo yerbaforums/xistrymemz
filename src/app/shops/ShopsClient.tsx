@@ -10,6 +10,8 @@ import { EmptyState } from '@/components/EmptyState'
 import { MapContainer, Popup } from '@/components/LeafletComponents'
 import ThemedTileLayer from '@/components/ThemedTileLayer'
 import EntityMarker from '@/components/EntityMarker'
+import MapControls from '@/components/MapControls'
+import NavigateButton from '@/components/NavigateButton'
 import IpfsImage from '@/components/IpfsImage'
 import type { Map as LeafletMap } from 'leaflet'
 
@@ -45,6 +47,7 @@ export function ShopsClient({ initialShops }: ShopsClientProps) {
   const [search, setSearch] = useState(searchParams.get('q') || '')
   const [categoryFilter, setCategoryFilter] = useState(searchParams.get('category') || 'all')
   const mapRef = useRef<LeafletMap | null>(null)
+  const mapWrapRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     const params = new URLSearchParams()
@@ -126,11 +129,16 @@ export function ShopsClient({ initialShops }: ShopsClientProps) {
   return (
     <div className={styles.container}>
       {shopsWithCoords.length > 0 && (
-        <div className={`${styles.mapWrapper} ${mapExpanded ? styles.mapExpanded : ''}`}>
+        <div ref={mapWrapRef} className={`${styles.mapWrapper} ${mapExpanded ? styles.mapExpanded : ''}`} style={{ position: 'relative' }}>
           <button onClick={() => setMapExpanded(!mapExpanded)} className={styles.mapToggle}>
             {mapExpanded ? 'Collapse Map' : 'Expand Map'}
           </button>
-          <MapContainer center={getMapCenter()} zoom={4} ref={mapRef} className={styles.map}>
+          <MapContainer center={getMapCenter()} zoom={4} ref={mapRef} className={styles.map} zoomControl={false}>
+            <MapControls
+              mapRef={mapRef}
+              containerRef={mapWrapRef}
+              destination={(() => { const s = shopsWithCoords.find(x => x.id === selectedShop); return s ? { lat: s.latitude!, lng: s.longitude!, title: s.shopName } : null })()}
+            />
             <ThemedTileLayer />
             {shopsWithCoords.map(shop => (
               <EntityMarker
@@ -144,6 +152,10 @@ export function ShopsClient({ initialShops }: ShopsClientProps) {
                     <h4>{shop.shopName}</h4>
                     <p>{shop.shopAbout?.slice(0, 100)}...</p>
                     <Link href={`/shop/${shop.shopSlug}`}>Visit Shop</Link>
+                    <NavigateButton
+                      destination={{ lat: shop.latitude!, lng: shop.longitude! }}
+                      style={{ marginTop: 6, width: '100%', minHeight: 40, borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-secondary)', color: 'inherit', cursor: 'pointer', fontSize: '0.82rem' }}
+                    />
                   </div>
                 </Popup>
               </EntityMarker>

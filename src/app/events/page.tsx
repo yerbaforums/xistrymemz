@@ -490,7 +490,11 @@ export default function EventsPage() {
               </div>
               <div ref={mapWrapRef} style={{ height: 'min(600px, 52dvh)', borderRadius: '12px', overflow: 'hidden', border: '1px solid var(--border-color)', marginBottom: '24px', position: 'relative', zIndex: 1 }}>
                 <MapContainer center={center} zoom={zoom} style={{ height: '100%', width: '100%' }} ref={mapRef} zoomControl={false}>
-                  <MapControls mapRef={mapRef} containerRef={mapWrapRef} />
+                  <MapControls
+                    mapRef={mapRef}
+                    containerRef={mapWrapRef}
+                    destination={selectedEvent?.latitude != null && selectedEvent?.longitude != null ? { lat: selectedEvent.latitude, lng: selectedEvent.longitude, title: selectedEvent.title } : null}
+                  />
                   <ThemedTileLayer />
                   {eventsWithCoords.map(event => (
                     <EntityMarker key={event.id} type="EVENT" position={[event.latitude!, event.longitude!]}>

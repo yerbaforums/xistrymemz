@@ -57,13 +57,16 @@ export default function EventCountdown({ start, end, cancelled, variant = 'card'
   if (cancelled || startMs === null) return null
 
   const started = now >= startMs
-  const ended = endMs !== null ? now > endMs : false
+  // No explicit end: assume a 2-hour duration so past events read "Ended"
+  // instead of "Live now" forever.
+  const effectiveEnd = endMs ?? startMs + 2 * 60 * 60 * 1000
+  const ended = now > effectiveEnd
   if (ended) {
     return <span style={{ color: 'var(--text-secondary)', fontSize: '0.82rem' }}>Ended</span>
   }
 
   if (started) {
-    const left = endMs !== null ? breakdown(endMs - now) : null
+    const left = breakdown(effectiveEnd - now)
     const label = left
       ? left.d > 0 ? `Live now · ends in ${left.d}d ${left.h}h` : `Live now · ends in ${left.h}:${pad(left.m)}:${pad(left.s)}`
       : 'Live now'

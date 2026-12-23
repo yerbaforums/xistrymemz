@@ -111,7 +111,7 @@ function DashboardMessagesContent() {
     if (!selectedUser) return
     const refresh = () => {
       if (document.visibilityState === 'hidden') return
-      fetchMessages(selectedUser.id)
+      fetchMessages(selectedUser.id, { silent: true })
       fetchConversations()
     }
     const interval = setInterval(refresh, 30000)
@@ -134,7 +134,7 @@ function DashboardMessagesContent() {
     }
     if (event.type === 'message' || event.type === 'notification') {
       void fetchConversations()
-      if (selectedUser) void fetchMessages(selectedUser.id)
+      if (selectedUser) void fetchMessages(selectedUser.id, { silent: true })
     }
   })
 
@@ -171,8 +171,8 @@ function DashboardMessagesContent() {
     }
   }
 
-  const fetchMessages = async (userId: string) => {
-    setFetchError(null)
+  const fetchMessages = async (userId: string, opts?: { silent?: boolean }) => {
+    if (!opts?.silent) setFetchError(null)
     try {
       const res = await fetch(`/api/messages?user=${userId}`)
       if (res.ok) {
@@ -183,11 +183,11 @@ function DashboardMessagesContent() {
           const queued = prev.filter(m => m.queued && !serverMessages.some(s => s.senderId === m.senderId && s.content === m.content))
           return queued.length > 0 ? [...serverMessages, ...queued] : serverMessages
         })
-      } else {
+      } else if (!opts?.silent) {
         setFetchError('Failed to load messages')
       }
     } catch {
-      setFetchError('Failed to load messages')
+      if (!opts?.silent) setFetchError('Failed to load messages')
     }
   }
 

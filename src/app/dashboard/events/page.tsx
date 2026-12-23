@@ -11,6 +11,7 @@ import type { DashboardEvent } from '@/types/event'
 import type { EventFormData } from '@/components/EventFormFields'
 
 import { EmptyState } from '@/components/EmptyState'
+import EventCountdown from '@/components/EventCountdown'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 
 const TYPE_CONFIG: Record<string, { icon: string; label: string; color: string }> = {
@@ -428,6 +429,7 @@ export default function DashboardEvents() {
                       {event.location}
                     </span>
                   )}
+                  <EventCountdown start={event.eventDate} end={event.endDate} />
                   {event.joinerCount > 0 && (
                     <span className={styles.metaItem}>
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -564,7 +566,7 @@ export default function DashboardEvents() {
                 <div className={styles.eventModalContent}>
                   <div className={styles.eventDetailRow}>
                     <span className={styles.eventLabel}>📅 Date</span>
-                    <span>{selectedEvent.eventDate ? new Date(selectedEvent.eventDate).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : 'Not set'}</span>
+                    <span>{selectedEvent.eventDate ? new Date(selectedEvent.eventDate).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : 'Not set'}{' '}<EventCountdown variant="detail" start={selectedEvent.eventDate} end={selectedEvent.endDate} /></span>
                   </div>
                   <div className={styles.eventDetailRow}>
                     <span className={styles.eventLabel}>📍 Location</span>
